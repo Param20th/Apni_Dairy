@@ -1,0 +1,152 @@
+import 'package:apni_dairy/core/theme/app_colors.dart';
+import 'package:apni_dairy/core/theme/app_tokens.dart';
+import 'package:apni_dairy/core/widgets/app_state_views.dart';
+import 'package:apni_dairy/core/widgets/responsive_page.dart';
+import 'package:apni_dairy/core/widgets/whatsapp_support_button.dart';
+import 'package:apni_dairy/features/cart/application/cart_controller.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+class CartScreen extends ConsumerWidget {
+  const CartScreen({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final items = ref.watch(cartProvider).values.toList();
+    final total = ref.watch(cartTotalProvider);
+    return Scaffold(
+      floatingActionButton: const WhatsAppSupportButton(),
+      appBar: AppBar(title: const Text('आपका Cart')),
+      body: ResponsivePage(
+        child: items.isEmpty
+            ? EmptyState(
+                title: 'Cart खाली है',
+                message: 'अपनी ज़रूरत का सामान चुनकर cart में डालें।',
+                icon: Icons.shopping_bag_outlined,
+                action: ElevatedButton(
+                  onPressed: () => context.go('/categories'),
+                  child: const Text('सामान देखें'),
+                ),
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ...items.map(
+                    (item) => Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                      child: Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.sm),
+                          child: Row(
+                            children: [
+                              SizedBox.square(
+                                dimension: 72,
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.sm,
+                                  ),
+                                  child: item.product.imageUrl == null
+                                      ? const ColoredBox(
+                                          color: AppColors.lightGreen,
+                                          child: Icon(
+                                            Icons.inventory_2_outlined,
+                                          ),
+                                        )
+                                      : CachedNetworkImage(
+                                          imageUrl: item.product.imageUrl!,
+                                          fit: BoxFit.cover,
+                                        ),
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.md),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      item.product.nameHi,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium,
+                                    ),
+                                    Text(
+                                      '${item.variant.sizeLabel} • ₹${item.variant.price}',
+                                    ),
+                                    Text(
+                                      '₹${item.total}',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Column(
+                                children: [
+                                  IconButton(
+                                    onPressed: () => ref
+                                        .read(cartProvider.notifier)
+                                        .add(item.product, item.variant),
+                                    tooltip: 'एक और जोड़ें',
+                                    icon: const Icon(Icons.add_circle_outline),
+                                  ),
+                                  Text(
+                                    '${item.quantity}',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium,
+                                  ),
+                                  IconButton(
+                                    onPressed: () => ref
+                                        .read(cartProvider.notifier)
+                                        .decrement(item.variant.id),
+                                    tooltip: 'एक कम करें',
+                                    icon: const Icon(
+                                      Icons.remove_circle_outline,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Card(
+                    color: AppColors.lightGreen,
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Item total',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          Text(
+                            '₹$total',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  const Text(
+                    'Delivery fee और payment options address चुनने के बाद स्पष्ट दिखेंगे.',
+                    style: TextStyle(color: AppColors.mutedText),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  ElevatedButton(
+                    onPressed: () => context.push('/checkout'),
+                    child: const Text('Order करें'),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+}

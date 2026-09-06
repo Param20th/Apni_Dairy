@@ -1,0 +1,12 @@
+[build]
+  publish = "build/web"
+
+[[redirects]]
+  from = "/admin"
+  to = "/#/admin"
+  status = 302
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
