@@ -34,6 +34,16 @@ migrate_working_dir/
 .pub-cache/
 .pub/
 /build/
+# Vercel serves the checked-in Flutter web release from build/web. Keep every
+# other generated build target ignored.
+!/build/
+/build/*
+!/build/web/
+!/build/web/**
+# The web release receives its public Supabase configuration through Dart
+# defines; do not commit the copied local dotenv file.
+/build/web/assets/.env
+/build/web/.last_build_id
 /coverage/
 
 # Symbolication related
