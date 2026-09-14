@@ -2,6 +2,7 @@
 // ignore_for_file: use_build_context_synchronously, curly_braces_in_flow_control_structures
 
 import 'package:apni_dairy/core/theme/app_colors.dart';
+import 'package:apni_dairy/core/localization/localized_text.dart';
 import 'package:apni_dairy/core/theme/app_tokens.dart';
 import 'package:apni_dairy/core/widgets/app_bottom_navigation.dart';
 import 'package:apni_dairy/core/widgets/app_state_views.dart';
@@ -21,10 +22,13 @@ class ScheduleScreen extends ConsumerWidget {
     return Scaffold(
       floatingActionButton: const WhatsAppSupportButton(),
       appBar: AppBar(
-        title: const Text('मेरा शेड्यूल'),
+        title: Text(context.copy(hi: 'मेरा शेड्यूल', en: 'My schedule')),
         actions: [
           IconButton(
-            tooltip: 'नई नियमित delivery',
+            tooltip: context.copy(
+              hi: 'नई नियमित डिलीवरी',
+              en: 'New recurring delivery',
+            ),
             onPressed: () => _createRoutine(context, ref),
             icon: const Icon(Icons.add_circle_outline),
           ),
@@ -32,35 +36,63 @@ class ScheduleScreen extends ConsumerWidget {
       ),
       bottomNavigationBar: const AppBottomNavigation(currentIndex: 2),
       body: routines.when(
-        loading: () => const LoadingState(label: 'शेड्यूल लोड हो रहा है…'),
+        loading: () => LoadingState(
+          label: context.copy(
+            hi: 'शेड्यूल लोड हो रहा है…',
+            en: 'Loading schedules…',
+          ),
+        ),
         error: (_, _) => ErrorState(
-          title: 'शेड्यूल नहीं खुला',
-          message: 'इंटरनेट जाँचें और दोबारा कोशिश करें।',
+          title: context.copy(
+            hi: 'शेड्यूल नहीं खुला',
+            en: 'Schedules could not open',
+          ),
+          message: context.copy(
+            hi: 'इंटरनेट जाँचें और दोबारा कोशिश करें।',
+            en: 'Check your connection and try again.',
+          ),
           onRetry: () => ref.invalidate(customerRoutinesProvider),
         ),
         data: (items) => ResponsivePage(
           child: items.isEmpty
               ? EmptyState(
-                  title: 'अभी कोई नियमित शेड्यूल नहीं है',
-                  message: 'नियमित सामान चुनने के लिए उपलब्ध उत्पाद देखें। शेड्यूल बनाते समय आपकी पुष्टि ली जाएगी।',
+                  title: context.copy(
+                    hi: 'अभी कोई नियमित शेड्यूल नहीं है',
+                    en: 'No recurring schedules yet',
+                  ),
+                  message: context.copy(
+                    hi: 'नियमित सामान चुनने के लिए उपलब्ध उत्पाद देखें। शेड्यूल बनाते समय आपकी पुष्टि ली जाएगी।',
+                    en: 'Choose an available product and confirm the schedule before it starts.',
+                  ),
                   icon: Icons.calendar_month_outlined,
                   action: FilledButton.icon(
                     onPressed: () => _createRoutine(context, ref),
                     icon: const Icon(Icons.add_rounded),
-                    label: const Text('नियमित delivery शुरू करें'),
+                    label: Text(
+                      context.copy(
+                        hi: 'नियमित डिलीवरी शुरू करें',
+                        en: 'Start recurring delivery',
+                      ),
+                    ),
                   ),
                 )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'नियमित डिलीवरी',
+                      context.copy(
+                        hi: 'नियमित डिलीवरी',
+                        en: 'Recurring deliveries',
+                      ),
                       style: Theme.of(context).textTheme.headlineMedium,
                     ),
                     const SizedBox(height: AppSpacing.xs),
-                    const Text(
-                      'यहाँ केवल आपके खाते में सेव असली शेड्यूल दिखते हैं।',
-                      style: TextStyle(color: AppColors.mutedText),
+                    Text(
+                      context.copy(
+                        hi: 'यहाँ केवल आपके खाते में सेव असली शेड्यूल दिखते हैं।',
+                        en: 'Only schedules saved to your account appear here.',
+                      ),
+                      style: const TextStyle(color: AppColors.mutedText),
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     ...items.map(
@@ -99,47 +131,81 @@ class _RoutineCard extends StatelessWidget {
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
-                  routine.productName,
+                  routine.productNameFor(
+                    Localizations.localeOf(context).languageCode,
+                  ),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
               _StatusChip(status: routine.status),
               PopupMenuButton<String>(
-                tooltip: 'Schedule actions',
+                tooltip: context.copy(
+                  hi: 'शेड्यूल विकल्प',
+                  en: 'Schedule actions',
+                ),
                 onSelected: (action) =>
                     _routineAction(context, ref, routine, action),
                 itemBuilder: (_) => [
                   PopupMenuItem(
                     value: routine.status == 'paused' ? 'resume' : 'pause',
                     child: Text(
-                      routine.status == 'paused' ? 'Resume' : 'Pause',
+                      routine.status == 'paused'
+                          ? context.copy(hi: 'फिर शुरू करें', en: 'Resume')
+                          : context.copy(hi: 'रोकें', en: 'Pause'),
                     ),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'skip',
-                    child: Text('Skip next delivery'),
+                    child: Text(
+                      context.copy(
+                        hi: 'अगली डिलीवरी छोड़ें',
+                        en: 'Skip next delivery',
+                      ),
+                    ),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'quantity',
-                    child: Text('Change quantity'),
+                    child: Text(
+                      context.copy(hi: 'मात्रा बदलें', en: 'Change quantity'),
+                    ),
                   ),
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'cancel',
-                    child: Text('Cancel schedule'),
+                    child: Text(
+                      context.copy(
+                        hi: 'शेड्यूल रद्द करें',
+                        en: 'Cancel schedule',
+                      ),
+                    ),
                   ),
                 ],
               ),
             ],
           ),
           const SizedBox(height: AppSpacing.md),
-          Text('कुल मात्रा: ${_number(routine.quantity)}'),
+          Text(
+            context.copy(
+              hi: 'कुल मात्रा: ${_number(routine.quantity)}',
+              en: 'Quantity: ${_number(routine.quantity)}',
+            ),
+          ),
           if (routine.morningQuantity > 0)
-            Text('सुबह: ${_number(routine.morningQuantity)}'),
+            Text(
+              context.copy(
+                hi: 'सुबह: ${_number(routine.morningQuantity)}',
+                en: 'Morning: ${_number(routine.morningQuantity)}',
+              ),
+            ),
           if (routine.eveningQuantity > 0)
-            Text('शाम: ${_number(routine.eveningQuantity)}'),
+            Text(
+              context.copy(
+                hi: 'शाम: ${_number(routine.eveningQuantity)}',
+                en: 'Evening: ${_number(routine.eveningQuantity)}',
+              ),
+            ),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            '${_days(routine.activeDays)} • शुरू: ${_date(routine.startDate)}',
+            '${_days(context, routine.activeDays)} • ${context.copy(hi: 'शुरू', en: 'Starts')}: ${_date(routine.startDate)}${routine.nextDeliveryDate == null ? '' : '\n${context.copy(hi: 'अगली डिलीवरी', en: 'Next delivery')}: ${_date(routine.nextDeliveryDate!)}'}',
             style: const TextStyle(color: AppColors.mutedText),
           ),
         ],
@@ -154,17 +220,27 @@ class _RoutineCard extends StatelessWidget {
   static String _date(DateTime date) =>
       '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
 
-  static String _days(List<int> days) {
-    if (days.length == 7) return 'हर दिन';
-    const names = {
-      1: 'सोम',
-      2: 'मंगल',
-      3: 'बुध',
-      4: 'गुरु',
-      5: 'शुक्र',
-      6: 'शनि',
-      7: 'रवि',
-    };
+  static String _days(BuildContext context, List<int> days) {
+    if (days.length == 7) return context.copy(hi: 'हर दिन', en: 'Every day');
+    final names = context.isEnglish
+        ? const {
+            1: 'Mon',
+            2: 'Tue',
+            3: 'Wed',
+            4: 'Thu',
+            5: 'Fri',
+            6: 'Sat',
+            7: 'Sun',
+          }
+        : const {
+            1: 'सोम',
+            2: 'मंगल',
+            3: 'बुध',
+            4: 'गुरु',
+            5: 'शुक्र',
+            6: 'शनि',
+            7: 'रवि',
+          };
     return days
         .map((day) => names[day] ?? '')
         .where((day) => day.isNotEmpty)
@@ -189,22 +265,24 @@ Future<void> _routineAction(
       final value = await showDialog<num>(
         context: context,
         builder: (dialog) => AlertDialog(
-          title: const Text('Change quantity'),
+          title: Text(context.copy(hi: 'मात्रा बदलें', en: 'Change quantity')),
           content: TextField(
             controller: controller,
             autofocus: true,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Quantity'),
+            decoration: InputDecoration(
+              labelText: context.copy(hi: 'मात्रा', en: 'Quantity'),
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialog),
-              child: const Text('Cancel'),
+              child: Text(context.copy(hi: 'रद्द करें', en: 'Cancel')),
             ),
             FilledButton(
               onPressed: () =>
                   Navigator.pop(dialog, num.tryParse(controller.text)),
-              child: const Text('Save'),
+              child: Text(context.copy(hi: 'सेव करें', en: 'Save')),
             ),
           ],
         ),
@@ -215,13 +293,23 @@ Future<void> _routineAction(
     }
     ref.invalidate(customerRoutinesProvider);
     if (context.mounted)
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Schedule updated')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.copy(hi: 'शेड्यूल अपडेट हो गया।', en: 'Schedule updated.'),
+          ),
+        ),
+      );
   } catch (_) {
     if (context.mounted)
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Schedule could not be updated.'),
+        SnackBar(
+          content: Text(
+            context.copy(
+              hi: 'शेड्यूल अपडेट नहीं हो सका।',
+              en: 'Schedule could not be updated.',
+            ),
+          ),
           backgroundColor: AppColors.error,
         ),
       );
@@ -240,9 +328,12 @@ Future<void> _createRoutine(BuildContext context, WidgetRef ref) async {
     if (products.isEmpty || addresses.isEmpty || slots.isEmpty) {
       if (context.mounted)
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'Add a saved address and make sure routine products and delivery slots are available.',
+              context.copy(
+                hi: 'पता सेव करें और जाँचें कि नियमित उत्पाद व डिलीवरी स्लॉट उपलब्ध हैं।',
+                en: 'Add a saved address and make sure recurring products and delivery slots are available.',
+              ),
             ),
           ),
         );
@@ -277,7 +368,12 @@ Future<void> _createRoutine(BuildContext context, WidgetRef ref) async {
       context: context,
       builder: (dialog) => StatefulBuilder(
         builder: (context, set) => AlertDialog(
-          title: const Text('नियमित दूध delivery'),
+          title: Text(
+            context.copy(
+              hi: 'नियमित दूध डिलीवरी',
+              en: 'Recurring milk delivery',
+            ),
+          ),
           content: SizedBox(
             width: 560,
             child: SingleChildScrollView(
@@ -286,13 +382,17 @@ Future<void> _createRoutine(BuildContext context, WidgetRef ref) async {
                   DropdownButtonFormField<String>(
                     initialValue: productId,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Product'),
+                    decoration: InputDecoration(
+                      labelText: context.copy(hi: 'उत्पाद', en: 'Product'),
+                    ),
                     items: products
                         .map(
                           (p) => DropdownMenuItem(
                             value: '${p['id']}',
                             child: Text(
-                              '${p['name_hi']} / ${p['name_en'] ?? ''}',
+                              context.isEnglish
+                                  ? '${p['name_en'] ?? ''}'
+                                  : '${p['name_hi']}',
                             ),
                           ),
                         )
@@ -305,7 +405,9 @@ Future<void> _createRoutine(BuildContext context, WidgetRef ref) async {
                   ),
                   DropdownButtonFormField<String>(
                     initialValue: variantId,
-                    decoration: const InputDecoration(labelText: 'Variant'),
+                    decoration: InputDecoration(
+                      labelText: context.copy(hi: 'पैक', en: 'Variant'),
+                    ),
                     items: variants
                         .map(
                           (v) => DropdownMenuItem(
@@ -319,12 +421,16 @@ Future<void> _createRoutine(BuildContext context, WidgetRef ref) async {
                   TextField(
                     controller: quantity,
                     keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Quantity'),
+                    decoration: InputDecoration(
+                      labelText: context.copy(hi: 'मात्रा', en: 'Quantity'),
+                    ),
                   ),
                   DropdownButtonFormField<String>(
                     initialValue: addressId,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Address'),
+                    decoration: InputDecoration(
+                      labelText: context.copy(hi: 'पता', en: 'Address'),
+                    ),
                     items: addresses
                         .map(
                           (a) => DropdownMenuItem(
@@ -339,14 +445,21 @@ Future<void> _createRoutine(BuildContext context, WidgetRef ref) async {
                   ),
                   DropdownButtonFormField<String>(
                     initialValue: window,
-                    decoration: const InputDecoration(
-                      labelText: 'Delivery slot',
+                    decoration: InputDecoration(
+                      labelText: context.copy(
+                        hi: 'डिलीवरी स्लॉट',
+                        en: 'Delivery slot',
+                      ),
                     ),
                     items: slots
                         .map(
                           (s) => DropdownMenuItem(
                             value: '${s['slot_type']}',
-                            child: Text('${s['name_hi']} / ${s['name_en']}'),
+                            child: Text(
+                              context.isEnglish
+                                  ? '${s['name_en']}'
+                                  : '${s['name_hi']}',
+                            ),
                           ),
                         )
                         .toList(),
@@ -361,21 +474,31 @@ Future<void> _createRoutine(BuildContext context, WidgetRef ref) async {
                       else
                         days.clear();
                     }),
-                    title: const Text('Every day'),
+                    title: Text(context.copy(hi: 'हर दिन', en: 'Every day')),
                   ),
                   if (!daily)
                     Wrap(
                       spacing: 6,
                       children:
-                          const [
-                                'Mon',
-                                'Tue',
-                                'Wed',
-                                'Thu',
-                                'Fri',
-                                'Sat',
-                                'Sun',
-                              ]
+                          (context.isEnglish
+                                  ? const [
+                                      'Mon',
+                                      'Tue',
+                                      'Wed',
+                                      'Thu',
+                                      'Fri',
+                                      'Sat',
+                                      'Sun',
+                                    ]
+                                  : const [
+                                      'सोम',
+                                      'मंगल',
+                                      'बुध',
+                                      'गुरु',
+                                      'शुक्र',
+                                      'शनि',
+                                      'रवि',
+                                    ])
                               .asMap()
                               .entries
                               .map(
@@ -392,7 +515,9 @@ Future<void> _createRoutine(BuildContext context, WidgetRef ref) async {
                               .toList(),
                     ),
                   ListTile(
-                    title: const Text('Start date'),
+                    title: Text(
+                      context.copy(hi: 'शुरू होने की तारीख', en: 'Start date'),
+                    ),
                     subtitle: Text('${start.day}/${start.month}/${start.year}'),
                     trailing: const Icon(Icons.calendar_today_outlined),
                     onTap: () async {
@@ -412,11 +537,13 @@ Future<void> _createRoutine(BuildContext context, WidgetRef ref) async {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialog, false),
-              child: const Text('Cancel'),
+              child: Text(context.copy(hi: 'रद्द करें', en: 'Cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialog, true),
-              child: const Text('Start schedule'),
+              child: Text(
+                context.copy(hi: 'शेड्यूल शुरू करें', en: 'Start schedule'),
+              ),
             ),
           ],
         ),
@@ -436,14 +563,26 @@ Future<void> _createRoutine(BuildContext context, WidgetRef ref) async {
     );
     ref.invalidate(customerRoutinesProvider);
     if (context.mounted)
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Regular delivery started')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.copy(
+              hi: 'नियमित डिलीवरी शुरू हो गई।',
+              en: 'Recurring delivery started.',
+            ),
+          ),
+        ),
+      );
   } catch (_) {
     if (context.mounted)
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Regular delivery could not be created.'),
+        SnackBar(
+          content: Text(
+            context.copy(
+              hi: 'नियमित डिलीवरी नहीं बन सकी।',
+              en: 'Recurring delivery could not be created.',
+            ),
+          ),
           backgroundColor: AppColors.error,
         ),
       );
@@ -460,7 +599,11 @@ class _StatusChip extends StatelessWidget {
     final paused = status == 'paused';
     return Chip(
       visualDensity: VisualDensity.compact,
-      label: Text(paused ? 'रुका हुआ' : 'चालू'),
+      label: Text(
+        paused
+            ? context.copy(hi: 'रुका हुआ', en: 'Paused')
+            : context.copy(hi: 'चालू', en: 'Active'),
+      ),
       backgroundColor: paused ? Colors.grey.shade200 : AppColors.lightGreen,
       side: BorderSide.none,
     );

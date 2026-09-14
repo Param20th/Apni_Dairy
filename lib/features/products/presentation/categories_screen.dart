@@ -1,5 +1,6 @@
 import 'package:apni_dairy/core/theme/app_colors.dart';
 import 'package:apni_dairy/core/theme/app_tokens.dart';
+import 'package:apni_dairy/core/localization/localized_text.dart';
 import 'package:apni_dairy/core/widgets/app_bottom_navigation.dart';
 import 'package:apni_dairy/core/widgets/app_state_views.dart';
 import 'package:apni_dairy/core/widgets/responsive_page.dart';
@@ -16,13 +17,26 @@ class CategoriesScreen extends ConsumerWidget {
     final categories = ref.watch(categoriesProvider);
     return Scaffold(
       floatingActionButton: const WhatsAppSupportButton(),
-      appBar: AppBar(title: const Text('Categories')),
+      appBar: AppBar(
+        title: Text(context.copy(hi: 'श्रेणियाँ', en: 'Categories')),
+      ),
       bottomNavigationBar: const AppBottomNavigation(currentIndex: 1),
       body: categories.when(
-        loading: () => const LoadingState(label: 'Categories लोड हो रही हैं…'),
+        loading: () => LoadingState(
+          label: context.copy(
+            hi: 'श्रेणियाँ लोड हो रही हैं…',
+            en: 'Loading categories…',
+          ),
+        ),
         error: (_, _) => ErrorState(
-          title: 'Categories नहीं खुलीं',
-          message: 'इंटरनेट जाँचें और दोबारा कोशिश करें।',
+          title: context.copy(
+            hi: 'श्रेणियाँ नहीं खुलीं',
+            en: 'Categories could not open',
+          ),
+          message: context.copy(
+            hi: 'इंटरनेट जाँचें और दोबारा कोशिश करें।',
+            en: 'Check your connection and try again.',
+          ),
           onRetry: () => ref.invalidate(categoriesProvider),
         ),
         data: (items) => ResponsivePage(
@@ -30,20 +44,29 @@ class CategoriesScreen extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'क्या चाहिए?',
+                context.copy(hi: 'क्या चाहिए?', en: 'What do you need?'),
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
               const SizedBox(height: AppSpacing.sm),
               Text(
-                'सामान की category चुनें',
+                context.copy(
+                  hi: 'सामान की श्रेणी चुनें',
+                  en: 'Choose a product category',
+                ),
                 style: Theme.of(context).textTheme.bodyLarge
                     ?.copyWith(color: AppColors.mutedText),
               ),
               const SizedBox(height: AppSpacing.lg),
               if (items.isEmpty)
-                const EmptyState(
-                  title: 'अभी कोई category नहीं है',
-                  message: 'दुकान में category जुड़ते ही यहाँ दिखाई देगी।',
+                EmptyState(
+                  title: context.copy(
+                    hi: 'अभी कोई श्रेणी नहीं है',
+                    en: 'No categories yet',
+                  ),
+                  message: context.copy(
+                    hi: 'दुकान में श्रेणी जुड़ते ही यहाँ दिखाई देगी।',
+                    en: 'Categories will appear here when added to the store.',
+                  ),
                   icon: Icons.category_outlined,
                 )
               else
@@ -78,7 +101,10 @@ class CategoriesScreen extends ConsumerWidget {
                                 ),
                                 const SizedBox(height: AppSpacing.sm),
                                 Text(
-                                  category.nameHi,
+                                  category.nameFor(
+                                    Localizations.localeOf(context)
+                                        .languageCode,
+                                  ),
                                   textAlign: TextAlign.center,
                                   style: Theme.of(context)
                                       .textTheme

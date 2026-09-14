@@ -10,6 +10,9 @@ import 'package:apni_dairy/core/widgets/apni_brand_logo.dart';
 import 'package:apni_dairy/core/widgets/app_state_views.dart';
 import 'package:apni_dairy/features/admin/application/admin_providers.dart';
 import 'package:apni_dairy/features/admin/data/admin_operations_repository.dart';
+import 'package:apni_dairy/features/admin/presentation/product_quantity_options_editor.dart';
+import 'package:apni_dairy/features/products/application/catalog_providers.dart';
+import 'package:apni_dairy/models/catalog_models.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -31,8 +34,10 @@ enum AdminSection {
   content('App Content', Icons.article_outlined),
   appearance('Appearance', Icons.palette_outlined),
   payments('Payments', Icons.payments_outlined),
+  monthlyAccounts('Monthly Accounts', Icons.menu_book_outlined),
   areas('Service Areas', Icons.location_on_outlined),
   notifications('Notifications', Icons.notifications_outlined),
+  bulkEnquiries('Bulk Enquiries', Icons.inventory_2_outlined),
   activity('Activity Log', Icons.history_outlined),
   settings('Settings', Icons.settings_outlined);
 
@@ -54,7 +59,11 @@ class _AdminControlCenterState extends ConsumerState<AdminControlCenter> {
   int revision = 0;
 
   void open(AdminSection value) => setState(() => section = value);
-  void refresh() => setState(() => revision++);
+  void refresh() {
+    ref.invalidate(productsProvider);
+    ref.invalidate(categoriesProvider);
+    setState(() => revision++);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -138,8 +147,13 @@ class _AdminControlCenterState extends ConsumerState<AdminControlCenter> {
     AdminSection.content => _Content(repo: repo, refresh: refresh),
     AdminSection.appearance => _Appearance(repo: repo, refresh: refresh),
     AdminSection.payments => _Payments(repo: repo, refresh: refresh),
+    AdminSection.monthlyAccounts => _MonthlyAccounts(
+      repo: repo,
+      refresh: refresh,
+    ),
     AdminSection.areas => _Areas(repo: repo, refresh: refresh),
     AdminSection.notifications => _Notifications(repo: repo, refresh: refresh),
+    AdminSection.bulkEnquiries => _BulkEnquiries(repo: repo, refresh: refresh),
     AdminSection.activity => _Activity(repo: repo),
     AdminSection.settings => _Settings(repo: repo, refresh: refresh),
   };
@@ -649,7 +663,17 @@ String _orderItems(Map<String, dynamic> order) {
       .map((item) {
         final row = Map<String, dynamic>.from(item as Map);
         final product = _map(row['products']);
-        return '${product?['name_hi'] ?? 'Product'} × ${row['quantity']}';
+        final name = row['product_name_hi'] ?? product?['name_hi'] ?? 'Product';
+        final packs = row['quantity'] as num? ?? 0;
+        final packSize = row['pack_size'] as num?;
+        final unit = '${row['unit'] ?? ''}';
+        final packLabel = packSize == null
+            ? unit
+            : formatPhysicalQuantity(packSize, unit);
+        final totalLabel = packSize == null
+            ? ''
+            : ' • Total ${formatPhysicalQuantity(packSize * packs, unit)}';
+        return '$name • $packLabel × $packs$totalLabel • ₹${row['line_total']}';
       })
       .join(', ');
 }
@@ -744,88 +768,134 @@ class _Products extends StatelessWidget {
         child: _Cards(
           rows: s.data!,
           empty: 'No products in the database.',
-          builder: (r) => ListTile(
-            leading: _ProductImage(repo: repo, row: r),
-            title: Text('${r['name_hi']} • ${r['name_en'] ?? ''}'),
-            subtitle: Text(
-              '₹${r['price']} • ${r['unit']} • ${r['active'] == true ? 'Visible' : 'Archived'}',
-            ),
-            trailing: PopupMenuButton<String>(
-              onSelected: (v) async {
-                if (v == 'edit') await _editProduct(context, repo, r, refresh);
-                if (v == 'variant') {
-                  await _editVariant(context, repo, r, refresh);
-                }
-                if (v == 'image') {
-                  final path = await pickAndUploadImage(
-                    context,
-                    repo,
-                    'product-images',
-                  );
-                  if (path != null) {
-                    await repo.addProductImage(
-                      '${r['id']}',
-                      path,
-                      primary: true,
-                    );
-                    refresh();
-                    if (context.mounted) {
-                      _success(context, 'Primary image uploaded');
-                    }
-                  }
-                }
-                if (v == 'duplicate') {
-                  await repo.duplicateProduct(r);
-                  refresh();
-                }
-                if (v == 'archive' || v == 'restore') {
-                  await repo.archiveProduct('${r['id']}', v == 'archive');
-                  refresh();
-                }
-                if (v == 'delete' &&
-                    await _confirm(
-                      context,
-                      'Permanently delete this product?',
-                      'Historical references may prevent deletion. Archiving is safer.',
-                    )) {
-                  try {
-                    await repo.deleteProduct('${r['id']}');
-                    refresh();
-                  } catch (e) {
-                    if (context.mounted) {
-                      _error(
-                        context,
-                        'Product is connected to existing records. Archive it instead.',
-                      );
-                    }
-                  }
-                }
-              },
-              itemBuilder: (_) => [
-                const PopupMenuItem(value: 'edit', child: Text('Edit product')),
-                const PopupMenuItem(
-                  value: 'variant',
-                  child: Text('Add size / price'),
-                ),
-                const PopupMenuItem(
-                  value: 'image',
-                  child: Text('Upload primary image'),
-                ),
-                const PopupMenuItem(
-                  value: 'duplicate',
-                  child: Text('Duplicate'),
-                ),
-                PopupMenuItem(
-                  value: r['active'] == true ? 'archive' : 'restore',
-                  child: Text(r['active'] == true ? 'Archive' : 'Restore'),
-                ),
-                const PopupMenuItem(
-                  value: 'delete',
-                  child: Text('Delete permanently'),
-                ),
-              ],
-            ),
-          ),
+          builder: (r) {
+            final variants = (r['product_variants'] as List? ?? const [])
+                .cast<Map>()
+                .where((variant) => variant['active'] != false)
+                .toList();
+            final stockEnabled = r['stock_status'] != 'unavailable';
+            return ListTile(
+              leading: _ProductImage(repo: repo, row: r),
+              title: Text('${r['name_hi']} • ${r['name_en'] ?? ''}'),
+              subtitle: Text(
+                '${variants.length} quantity option${variants.length == 1 ? '' : 's'} • '
+                '${stockEnabled ? 'In Stock' : 'Out of Stock'} • '
+                '${r['active'] == true ? 'Visible' : 'Archived'}',
+              ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Semantics(
+                    label: 'Product availability',
+                    value: stockEnabled ? 'In Stock' : 'Out of Stock',
+                    child: Switch(
+                      value: stockEnabled,
+                      onChanged: r['active'] == true
+                          ? (available) async {
+                              try {
+                                await repo.setProductAvailability(
+                                  '${r['id']}',
+                                  available,
+                                );
+                                refresh();
+                                if (context.mounted) {
+                                  _success(
+                                    context,
+                                    available
+                                        ? 'Product marked In Stock'
+                                        : 'Product marked Out of Stock',
+                                  );
+                                }
+                              } catch (error) {
+                                if (context.mounted) {
+                                  _error(
+                                    context,
+                                    'Availability could not be updated: $error',
+                                  );
+                                }
+                              }
+                            }
+                          : null,
+                    ),
+                  ),
+                  PopupMenuButton<String>(
+                    onSelected: (v) async {
+                      if (v == 'edit')
+                        await _editProduct(context, repo, r, refresh);
+                      if (v == 'image') {
+                        final path = await pickAndUploadImage(
+                          context,
+                          repo,
+                          'product-images',
+                        );
+                        if (path != null) {
+                          await repo.addProductImage(
+                            '${r['id']}',
+                            path,
+                            primary: true,
+                          );
+                          refresh();
+                          if (context.mounted) {
+                            _success(context, 'Primary image uploaded');
+                          }
+                        }
+                      }
+                      if (v == 'duplicate') {
+                        await repo.duplicateProduct(r);
+                        refresh();
+                      }
+                      if (v == 'archive' || v == 'restore') {
+                        await repo.archiveProduct('${r['id']}', v == 'archive');
+                        refresh();
+                      }
+                      if (v == 'delete' &&
+                          await _confirm(
+                            context,
+                            'Permanently delete this product?',
+                            'Historical references may prevent deletion. Archiving is safer.',
+                          )) {
+                        try {
+                          await repo.deleteProduct('${r['id']}');
+                          refresh();
+                        } catch (e) {
+                          if (context.mounted) {
+                            _error(
+                              context,
+                              'Product is connected to existing records. Archive it instead.',
+                            );
+                          }
+                        }
+                      }
+                    },
+                    itemBuilder: (_) => [
+                      const PopupMenuItem(
+                        value: 'edit',
+                        child: Text('Edit product'),
+                      ),
+                      const PopupMenuItem(
+                        value: 'image',
+                        child: Text('Upload primary image'),
+                      ),
+                      const PopupMenuItem(
+                        value: 'duplicate',
+                        child: Text('Duplicate'),
+                      ),
+                      PopupMenuItem(
+                        value: r['active'] == true ? 'archive' : 'restore',
+                        child: Text(
+                          r['active'] == true ? 'Archive' : 'Restore',
+                        ),
+                      ),
+                      const PopupMenuItem(
+                        value: 'delete',
+                        child: Text('Delete permanently'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
         ),
       );
     },
@@ -840,6 +910,10 @@ class _ProductImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final images = (row['product_images'] as List? ?? const []);
     if (images.isEmpty) {
+      final legacyImageUrl = row['image_url'] as String?;
+      if (legacyImageUrl != null && legacyImageUrl.isNotEmpty) {
+        return CircleAvatar(backgroundImage: NetworkImage(legacyImageUrl));
+      }
       return const CircleAvatar(child: Icon(Icons.local_drink_outlined));
     }
     final primary = images.cast<Map>().firstWhere(
@@ -1334,6 +1408,122 @@ class _Appearance extends StatelessWidget {
       );
 }
 
+class _MonthlyAccounts extends StatelessWidget {
+  const _MonthlyAccounts({required this.repo, required this.refresh});
+  final AdminOperationsRepository repo;
+  final VoidCallback refresh;
+
+  @override
+  Widget build(
+    BuildContext context,
+  ) => FutureBuilder<List<Map<String, dynamic>>>(
+    future: repo.monthlyAccounts(),
+    builder: (context, snapshot) {
+      if (!snapshot.hasData)
+        return _futureState(snapshot, 'Monthly accounts', refresh);
+      return _Page(
+        title: 'Monthly accounts',
+        subtitle: 'Credit is activated by an administrator. Customers can only read balances and entries.',
+        actions: [
+          FilledButton.icon(
+            onPressed: () => _activate(context),
+            icon: const Icon(Icons.person_add_alt_outlined),
+            label: const Text('Activate account'),
+          ),
+        ],
+        child: _Cards(
+          rows: snapshot.data!,
+          empty: 'No monthly accounts.',
+          builder: (row) {
+            final customer = row['customers'] as Map?;
+            final balance =
+                (row['total'] as num? ?? 0) - (row['paid'] as num? ?? 0);
+            return ListTile(
+              leading: const Icon(Icons.menu_book_outlined),
+              title: Text(
+                '${customer?['name'] ?? customer?['email'] ?? 'Customer'} • ₹$balance due',
+              ),
+              subtitle: Text(
+                '${row['month']} • Purchases ₹${row['total']} • Paid ₹${row['paid']} • ${row['status']}',
+              ),
+              trailing: TextButton(
+                onPressed: () => _adjust(context, row),
+                child: const Text('Adjustment'),
+              ),
+            );
+          },
+        ),
+      );
+    },
+  );
+
+  Future<void> _activate(BuildContext context) async {
+    final customers = await repo.customers();
+    if (customers.isEmpty) return;
+    var customerId = '${customers.first['id']}';
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: const Text('Activate monthly account'),
+          content: DropdownButtonFormField<String>(
+            initialValue: customerId,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Customer'),
+            items: customers
+                .map(
+                  (customer) => DropdownMenuItem(
+                    value: '${customer['id']}',
+                    child: Text(
+                      '${customer['name'] ?? customer['email'] ?? customer['phone']}',
+                    ),
+                  ),
+                )
+                .toList(),
+            onChanged: (value) => setState(() => customerId = value!),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: const Text('Activate'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (approved == true) {
+      await repo.activateMonthlyAccount(customerId, DateTime.now());
+      refresh();
+    }
+  }
+
+  Future<void> _adjust(
+    BuildContext context,
+    Map<String, dynamic> account,
+  ) async {
+    final amountText = await _ask(
+      context,
+      'Account adjustment',
+      'Amount (positive charge, negative credit)',
+    );
+    final amount = num.tryParse(amountText ?? '');
+    if (amount == null || amount == 0) return;
+    final note = await _ask(context, 'Adjustment reason', 'Reason');
+    if (note == null || note.trim().isEmpty) return;
+    await repo.recordMonthlyAdjustment(
+      customerId: '${account['customer_id']}',
+      month: DateTime.parse('${account['month']}'),
+      amount: amount,
+      note: note,
+    );
+    refresh();
+  }
+}
+
 class _Payments extends StatelessWidget {
   const _Payments({required this.repo, required this.refresh});
   final AdminOperationsRepository repo;
@@ -1447,6 +1637,58 @@ class _Areas extends StatelessWidget {
         );
       },
     ),
+  );
+}
+
+class _BulkEnquiries extends StatelessWidget {
+  const _BulkEnquiries({required this.repo, required this.refresh});
+  final AdminOperationsRepository repo;
+  final VoidCallback refresh;
+
+  @override
+  Widget build(
+    BuildContext context,
+  ) => FutureBuilder<List<Map<String, dynamic>>>(
+    future: repo.bulkEnquiries(),
+    builder: (context, snapshot) {
+      if (!snapshot.hasData)
+        return _futureState(snapshot, 'Bulk enquiries', refresh);
+      return _Page(
+        title: 'Bulk enquiries',
+        subtitle: 'Customer requests for events and large quantities.',
+        child: _Cards(
+          rows: snapshot.data!,
+          empty: 'No bulk enquiries.',
+          builder: (row) {
+            final customer = row['customers'] as Map?;
+            return ListTile(
+              leading: const Icon(Icons.inventory_2_outlined),
+              title: Text('${row['reason']}'),
+              subtitle: Text(
+                '${row['requested_quantity'] ?? 'Quantity not specified'} • Required ${row['required_date'] ?? 'date not specified'}\n'
+                '${row['contact_name'] ?? customer?['name'] ?? 'Customer'} • ${row['contact_phone'] ?? customer?['phone'] ?? customer?['email'] ?? ''}\n'
+                'Status: ${row['status']}',
+              ),
+              isThreeLine: true,
+              trailing: PopupMenuButton<String>(
+                tooltip: 'Update enquiry status',
+                onSelected: (status) async {
+                  await repo.updateBulkEnquiry('${row['id']}', status);
+                  refresh();
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'new', child: Text('New')),
+                  PopupMenuItem(value: 'contacted', child: Text('Contacted')),
+                  PopupMenuItem(value: 'confirmed', child: Text('Confirmed')),
+                  PopupMenuItem(value: 'closed', child: Text('Closed')),
+                  PopupMenuItem(value: 'cancelled', child: Text('Cancelled')),
+                ],
+              ),
+            );
+          },
+        ),
+      );
+    },
   );
 }
 
@@ -1905,31 +2147,39 @@ Future<void> _editProduct(
       _error(context, 'Create a category before adding products.');
     return;
   }
-  final variants = (row?['product_variants'] as List? ?? const []);
-  final firstVariant = variants.isEmpty
-      ? null
-      : Map<String, dynamic>.from(variants.first as Map);
-  final inventoryValue = firstVariant?['inventory'];
-  final inventory = inventoryValue is Map
-      ? Map<String, dynamic>.from(inventoryValue)
-      : inventoryValue is List && inventoryValue.isNotEmpty
-      ? Map<String, dynamic>.from(inventoryValue.first as Map)
-      : null;
+  final variantRows =
+      (row?['product_variants'] as List? ?? const [])
+          .map((variant) => Map<String, dynamic>.from(variant as Map))
+          .where((variant) => variant['active'] != false)
+          .toList()
+        ..sort(
+          (a, b) => (a['sort_position'] as num? ?? 0).compareTo(
+            b['sort_position'] as num? ?? 0,
+          ),
+        );
+  final quantityOptions = variantRows
+      .map(ProductQuantityDraft.fromVariant)
+      .toList();
+  if (quantityOptions.isEmpty) {
+    quantityOptions.add(
+      ProductQuantityDraft(
+        quantity: '${row?['size'] ?? 1}',
+        unit: '${row?['unit'] ?? 'L'}',
+        price: '${row?['price'] ?? ''}',
+        mrp: '${row?['mrp'] ?? row?['price'] ?? ''}',
+        stock: '0',
+        lowStockThreshold: '0',
+        isDefault: true,
+        isAvailable: false,
+      ),
+    );
+  } else if (!quantityOptions.any((option) => option.isDefault)) {
+    quantityOptions.first.isDefault = true;
+  }
   final hi = TextEditingController(text: '${row?['name_hi'] ?? ''}'),
       en = TextEditingController(text: '${row?['name_en'] ?? ''}'),
-      price = TextEditingController(text: '${row?['price'] ?? ''}'),
-      unit = TextEditingController(text: '${row?['unit'] ?? 'litre'}'),
-      size = TextEditingController(text: '${row?['size'] ?? 1}'),
       descHi = TextEditingController(text: '${row?['description_hi'] ?? ''}'),
       descEn = TextEditingController(text: '${row?['description_en'] ?? ''}'),
-      mrp = TextEditingController(
-        text: '${firstVariant?['mrp'] ?? row?['mrp'] ?? row?['price'] ?? ''}',
-      ),
-      sku = TextEditingController(text: '${firstVariant?['sku'] ?? ''}'),
-      stock = TextEditingController(text: '${inventory?['quantity'] ?? 0}'),
-      threshold = TextEditingController(
-        text: '${inventory?['low_stock_threshold'] ?? 0}',
-      ),
       tags = TextEditingController(
         text: (row?['tags'] as List? ?? const []).join(', '),
       );
@@ -1938,6 +2188,20 @@ Future<void> _editProduct(
       schedule = row?['supports_schedule'] ?? true,
       oneTime = row?['supports_one_time'] ?? true;
   String categoryId = '${row?['category_id'] ?? categories.first['id']}';
+  Uint8List? selectedImageBytes;
+  String? selectedImageExtension;
+  String? formError;
+  final existingImages = (row?['product_images'] as List? ?? const []);
+  final existingPrimaryImage = existingImages.isEmpty
+      ? null
+      : existingImages.cast<Map>().firstWhere(
+          (image) => image['is_primary'] == true,
+          orElse: () => existingImages.first as Map,
+        );
+  final existingImagePath = existingPrimaryImage?['storage_path'] as String?;
+  final existingImageUrl = existingImagePath == null
+      ? null
+      : repo.publicUrl('product-images', existingImagePath);
   final ok = await showDialog<bool>(
     context: context,
     builder: (dialog) => StatefulBuilder(
@@ -1948,6 +2212,94 @@ Future<void> _editProduct(
           child: SingleChildScrollView(
             child: Column(
               children: [
+                Semantics(
+                  label: 'Product image preview',
+                  image: true,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Container(
+                      width: double.infinity,
+                      height: 180,
+                      color: AppColors.lightGreen,
+                      alignment: Alignment.center,
+                      child: selectedImageBytes != null
+                          ? Image.memory(
+                              selectedImageBytes!,
+                              width: double.infinity,
+                              height: 180,
+                              fit: BoxFit.cover,
+                            )
+                          : existingImageUrl != null
+                          ? Image.network(
+                              existingImageUrl,
+                              width: double.infinity,
+                              height: 180,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => const Icon(
+                                Icons.image_not_supported_outlined,
+                                size: 48,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.add_photo_alternate_outlined,
+                              size: 48,
+                              color: AppColors.primaryGreen,
+                            ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      final file = await ImagePicker().pickImage(
+                        source: ImageSource.gallery,
+                        requestFullMetadata: false,
+                        maxWidth: 1600,
+                        imageQuality: 88,
+                      );
+                      if (file == null) return;
+                      try {
+                        final bytes = await file.readAsBytes();
+                        final extension = file.name.contains('.')
+                            ? file.name.split('.').last.toLowerCase()
+                            : '';
+                        if (bytes.length > 5 * 1024 * 1024) {
+                          throw const FormatException(
+                            'Image must be 5 MB or smaller.',
+                          );
+                        }
+                        if (!const {
+                          'jpg',
+                          'jpeg',
+                          'png',
+                          'webp',
+                        }.contains(extension)) {
+                          throw const FormatException('Use JPG, PNG or WebP.');
+                        }
+                        set(() {
+                          selectedImageBytes = bytes;
+                          selectedImageExtension = extension;
+                        });
+                      } catch (error) {
+                        if (context.mounted) {
+                          _error(
+                            context,
+                            'Image could not be selected: $error',
+                          );
+                        }
+                      }
+                    },
+                    icon: const Icon(Icons.photo_library_outlined),
+                    label: Text(
+                      existingImageUrl == null && selectedImageBytes == null
+                          ? 'Choose product image'
+                          : 'Change product image',
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
                 TextField(
                   controller: hi,
                   decoration: const InputDecoration(labelText: 'Hindi name *'),
@@ -1986,79 +2338,7 @@ Future<void> _editProduct(
                     labelText: 'English description',
                   ),
                 ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: price,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Selling price *',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: size,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Pack size *',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: unit,
-                        decoration: const InputDecoration(labelText: 'Unit *'),
-                      ),
-                    ),
-                  ],
-                ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: mrp,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'MRP *'),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: sku,
-                        decoration: const InputDecoration(
-                          labelText: 'SKU (optional)',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: stock,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Stock quantity *',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: threshold,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Low-stock threshold *',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                ProductQuantityOptionsEditor(options: quantityOptions),
                 TextField(
                   controller: tags,
                   decoration: const InputDecoration(
@@ -2085,6 +2365,17 @@ Future<void> _editProduct(
                   onChanged: (v) => set(() => schedule = v),
                   title: const Text('Routine scheduling'),
                 ),
+                if (formError != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.sm),
+                    child: Text(
+                      formError!,
+                      style: const TextStyle(
+                        color: AppColors.error,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -2095,95 +2386,89 @@ Future<void> _editProduct(
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(dialog, true),
+            onPressed: () {
+              final error = hi.text.trim().isEmpty
+                  ? 'Enter the Hindi product name.'
+                  : ProductQuantityOptionsEditor.validate(quantityOptions);
+              if (error != null) {
+                set(() => formError = error);
+                return;
+              }
+              Navigator.pop(dialog, true);
+            },
             child: const Text('Save'),
           ),
         ],
       ),
     ),
   );
-  if (ok == true &&
-      hi.text.trim().isNotEmpty &&
-      num.tryParse(price.text) != null &&
-      num.tryParse(mrp.text) != null &&
-      num.tryParse(stock.text) != null &&
-      num.tryParse(threshold.text) != null &&
-      num.tryParse(size.text) != null &&
-      unit.text.trim().isNotEmpty &&
-      num.parse(price.text) <= num.parse(mrp.text) &&
-      num.parse(stock.text) >= 0 &&
-      num.parse(threshold.text) >= 0) {
-    final productId = await repo.saveProduct({
-      'dairy_id': dairy,
-      'name_hi': hi.text.trim(),
-      'name_en': en.text.trim().isEmpty ? null : en.text.trim(),
-      'audio_text_hi': hi.text.trim(),
-      'category': row?['category'] ?? 'dairy',
-      'category_id': categoryId,
-      'size': num.parse(size.text),
-      'unit': unit.text.trim(),
-      'price': num.parse(price.text),
-      'mrp': num.parse(mrp.text),
-      'description_hi': descHi.text.trim(),
-      'description_en': descEn.text.trim(),
-      'tags': tags.text
-          .split(',')
-          .map((x) => x.trim())
-          .where((x) => x.isNotEmpty)
-          .toList(),
-      'active': active,
-      'featured': featured,
-      'supports_one_time': oneTime,
-      'supports_schedule': schedule,
-    }, id: row?['id'] as String?);
-    if (firstVariant == null) {
-      await repo.saveVariant(
-        {
-          'product_id': productId,
-          'sku': sku.text.trim().isEmpty ? null : sku.text.trim(),
-          'unit': unit.text.trim(),
-          'pack_size': num.parse(size.text),
-          'mrp': num.parse(mrp.text),
-          'selling_price': num.parse(price.text),
-          'active': active,
-        },
-        initialStock: num.parse(stock.text),
-        lowStockThreshold: num.parse(threshold.text),
+  if (ok == true) {
+    try {
+      final defaultOption = quantityOptions.firstWhere(
+        (option) => option.isDefault,
       );
-    } else {
-      await repo.saveVariant({
-        'product_id': productId,
-        'sku': sku.text.trim().isEmpty ? null : sku.text.trim(),
-        'unit': unit.text.trim(),
-        'pack_size': num.parse(size.text),
-        'mrp': num.parse(mrp.text),
-        'selling_price': num.parse(price.text),
+      final defaultPrice = num.parse(defaultOption.price.text.trim());
+      final defaultMrp =
+          num.tryParse(defaultOption.mrp.text.trim()) ?? defaultPrice;
+      final productId = await repo.saveProduct({
+        'dairy_id': dairy,
+        'name_hi': hi.text.trim(),
+        'name_en': en.text.trim().isEmpty ? null : en.text.trim(),
+        'audio_text_hi': hi.text.trim(),
+        'category': row?['category'] ?? 'dairy',
+        'category_id': categoryId,
+        'size': num.parse(defaultOption.quantity.text.trim()),
+        'unit': defaultOption.unit,
+        'price': defaultPrice,
+        'mrp': defaultMrp,
+        'description_hi': descHi.text.trim(),
+        'description_en': descEn.text.trim(),
+        'tags': tags.text
+            .split(',')
+            .map((x) => x.trim())
+            .where((x) => x.isNotEmpty)
+            .toList(),
         'active': active,
-      }, id: '${firstVariant['id']}');
-      await repo.setInventory(
-        '${firstVariant['id']}',
-        num.parse(stock.text),
-        num.parse(threshold.text),
+        'featured': featured,
+        'supports_one_time': oneTime,
+        'supports_schedule': schedule,
+      }, id: row?['id'] as String?);
+      await repo.replaceProductVariants(
+        productId,
+        quantityOptions.map((option) => option.toPayload()).toList(),
       );
+      var imageSaved = true;
+      if (selectedImageBytes != null && selectedImageExtension != null) {
+        try {
+          final storagePath = await repo.uploadImage(
+            'product-images',
+            selectedImageBytes!,
+            selectedImageExtension!,
+          );
+          await repo.addProductImage(productId, storagePath, primary: true);
+        } catch (error) {
+          imageSaved = false;
+          if (context.mounted) {
+            _error(
+              context,
+              'Product saved, but its image could not be uploaded: $error',
+            );
+          }
+        }
+      }
+      refresh();
+      if (context.mounted && imageSaved) _success(context, 'Product saved');
+    } catch (error) {
+      if (context.mounted) {
+        _error(context, 'Product could not be saved: $error');
+      }
     }
-    refresh();
-    if (context.mounted) _success(context, 'Product saved');
   }
-  for (final c in [
-    hi,
-    en,
-    price,
-    unit,
-    size,
-    descHi,
-    descEn,
-    mrp,
-    sku,
-    stock,
-    threshold,
-    tags,
-  ]) {
+  for (final c in [hi, en, descHi, descEn, tags]) {
     c.dispose();
+  }
+  for (final option in quantityOptions) {
+    option.dispose();
   }
 }
 
@@ -2584,95 +2869,6 @@ Future<void> _editSchedule(
   }
   for (final c in [quantity, start, end, note]) {
     c.dispose();
-  }
-}
-
-Future<void> _editVariant(
-  BuildContext context,
-  AdminOperationsRepository repo,
-  Map<String, dynamic> product,
-  VoidCallback refresh,
-) async {
-  final size = TextEditingController(text: '${product['size'] ?? 1}');
-  final unit = TextEditingController(text: '${product['unit'] ?? 'litre'}');
-  final mrp = TextEditingController(
-    text: '${product['mrp'] ?? product['price'] ?? ''}',
-  );
-  final price = TextEditingController(text: '${product['price'] ?? ''}');
-  final sku = TextEditingController();
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (dialog) => AlertDialog(
-      title: Text('Add size for ${product['name_hi']}'),
-      content: SizedBox(
-        width: 520,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: sku,
-              decoration: const InputDecoration(labelText: 'SKU (optional)'),
-            ),
-            TextField(
-              controller: size,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Pack size *'),
-            ),
-            TextField(
-              controller: unit,
-              decoration: const InputDecoration(labelText: 'Unit *'),
-            ),
-            TextField(
-              controller: mrp,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'MRP *'),
-            ),
-            TextField(
-              controller: price,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Selling price *'),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialog, false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(dialog, true),
-          child: const Text('Save'),
-        ),
-      ],
-    ),
-  );
-  final sizeValue = num.tryParse(size.text),
-      mrpValue = num.tryParse(mrp.text),
-      priceValue = num.tryParse(price.text);
-  if (ok == true &&
-      sizeValue != null &&
-      sizeValue > 0 &&
-      mrpValue != null &&
-      priceValue != null &&
-      priceValue <= mrpValue &&
-      unit.text.trim().isNotEmpty) {
-    await repo.saveVariant({
-      'product_id': product['id'],
-      'sku': sku.text.trim().isEmpty ? null : sku.text.trim(),
-      'unit': unit.text.trim(),
-      'pack_size': sizeValue,
-      'mrp': mrpValue,
-      'selling_price': priceValue,
-      'active': true,
-    });
-    refresh();
-    if (context.mounted) {
-      _success(context, 'Product size and inventory record created');
-    }
-  }
-  for (final controller in [size, unit, mrp, price, sku]) {
-    controller.dispose();
   }
 }
 

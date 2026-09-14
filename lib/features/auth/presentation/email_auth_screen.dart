@@ -1,4 +1,5 @@
 import 'package:apni_dairy/core/theme/app_colors.dart';
+import 'package:apni_dairy/core/localization/localized_text.dart';
 import 'package:apni_dairy/core/theme/app_tokens.dart';
 import 'package:apni_dairy/core/widgets/apni_brand_logo.dart';
 import 'package:apni_dairy/core/widgets/responsive_page.dart';
@@ -53,9 +54,12 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
           context.go('/home');
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
+            SnackBar(
               content: Text(
-                'पुष्टि लिंक आपके ईमेल पर भेजा गया है। लिंक खोलकर फिर लॉग इन करें।',
+                context.copy(
+                  hi: 'पुष्टि लिंक आपके ईमेल पर भेजा गया है। लिंक खोलकर फिर लॉग इन करें।',
+                  en: 'A confirmation link was sent to your email. Open it, then sign in.',
+                ),
               ),
             ),
           );
@@ -72,7 +76,12 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
       if (mounted) setState(() => _error = _messageFor(error));
     } catch (_) {
       if (mounted) {
-        setState(() => _error = 'लॉग इन नहीं हो सका। दोबारा कोशिश करें।');
+        setState(
+          () => _error = context.copy(
+            hi: 'लॉग इन नहीं हो सका। दोबारा कोशिश करें।',
+            en: 'Could not sign in. Please try again.',
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -81,15 +90,32 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
 
   String _messageFor(AuthException error) {
     return switch (error.code) {
-      'invalid_credentials' => 'ईमेल या पासवर्ड सही नहीं है।',
-      'email_not_confirmed' => 'पहले अपने ईमेल में भेजा गया पुष्टि लिंक खोलें।',
-      'user_already_exists' => 'इस ईमेल का खाता पहले से बना हुआ है।',
-      'over_email_send_rate_limit' =>
-        'बहुत जल्दी कई प्रयास हुए हैं। कृपया थोड़ी देर बाद कोशिश करें।',
+      'invalid_credentials' => context.copy(
+        hi: 'ईमेल या पासवर्ड सही नहीं है।',
+        en: 'Email or password is incorrect.',
+      ),
+      'email_not_confirmed' => context.copy(
+        hi: 'पहले अपने ईमेल में भेजा गया पुष्टि लिंक खोलें।',
+        en: 'Open the confirmation link sent to your email first.',
+      ),
+      'user_already_exists' => context.copy(
+        hi: 'इस ईमेल का खाता पहले से बना हुआ है।',
+        en: 'An account already exists for this email.',
+      ),
+      'over_email_send_rate_limit' => context.copy(
+        hi: 'बहुत जल्दी कई प्रयास हुए हैं। कृपया थोड़ी देर बाद कोशिश करें।',
+        en: 'Too many attempts. Please try again later.',
+      ),
       _ =>
         _createAccount
-            ? 'खाता नहीं बन सका। कृपया दोबारा कोशिश करें।'
-            : 'लॉग इन नहीं हो सका। कृपया दोबारा कोशिश करें।',
+            ? context.copy(
+                hi: 'खाता नहीं बन सका। कृपया दोबारा कोशिश करें।',
+                en: 'Could not create your account. Please try again.',
+              )
+            : context.copy(
+                hi: 'लॉग इन नहीं हो सका। कृपया दोबारा कोशिश करें।',
+                en: 'Could not sign in. Please try again.',
+              ),
     };
   }
 
@@ -113,14 +139,28 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
             const Center(child: ApniBrandLogo(size: 180)),
             const SizedBox(height: AppSpacing.lg),
             Text(
-              _createAccount ? 'अपना खाता बनाएँ' : 'ईमेल से लॉग इन करें',
+              _createAccount
+                  ? context.copy(
+                      hi: 'अपना खाता बनाएँ',
+                      en: 'Create your account',
+                    )
+                  : context.copy(
+                      hi: 'ईमेल से लॉग इन करें',
+                      en: 'Sign in with email',
+                    ),
               style: Theme.of(context).textTheme.headlineMedium,
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
               _createAccount
-                  ? 'अपनी डेयरी सेवाएँ शुरू करने के लिए ईमेल और पासवर्ड डालें।'
-                  : 'अपने खाते में सुरक्षित रूप से प्रवेश करें।',
+                  ? context.copy(
+                      hi: 'अपनी डेयरी सेवाएँ शुरू करने के लिए ईमेल और पासवर्ड डालें।',
+                      en: 'Enter your email and password to start using the service.',
+                    )
+                  : context.copy(
+                      hi: 'अपने खाते में सुरक्षित रूप से प्रवेश करें।',
+                      en: 'Sign in securely to your account.',
+                    ),
               style: Theme.of(context).textTheme.bodyLarge
                   ?.copyWith(color: AppColors.mutedText),
             ),
@@ -132,15 +172,18 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
               autofillHints: const [AutofillHints.email],
               textInputAction: TextInputAction.next,
               autocorrect: false,
-              decoration: const InputDecoration(
-                labelText: 'ईमेल पता',
+              decoration: InputDecoration(
+                labelText: context.copy(hi: 'ईमेल पता', en: 'Email address'),
                 hintText: 'name@example.com',
               ),
               validator: (value) {
                 final email = value?.trim() ?? '';
                 return RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)
                     ? null
-                    : 'सही ईमेल पता डालें';
+                    : context.copy(
+                        hi: 'सही ईमेल पता डालें',
+                        en: 'Enter a valid email address',
+                      );
               },
             ),
             const SizedBox(height: AppSpacing.md),
@@ -159,11 +202,11 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
                 if (!_createAccount && !_loading) _submit();
               },
               decoration: InputDecoration(
-                labelText: 'पासवर्ड',
+                labelText: context.copy(hi: 'पासवर्ड', en: 'Password'),
                 suffixIcon: IconButton(
                   tooltip: _obscurePassword
-                      ? 'पासवर्ड दिखाएँ'
-                      : 'पासवर्ड छिपाएँ',
+                      ? context.copy(hi: 'पासवर्ड दिखाएँ', en: 'Show password')
+                      : context.copy(hi: 'पासवर्ड छिपाएँ', en: 'Hide password'),
                   onPressed: () =>
                       setState(() => _obscurePassword = !_obscurePassword),
                   icon: Icon(
@@ -174,7 +217,10 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
                 ),
               ),
               validator: (value) => (value?.length ?? 0) < 8
-                  ? 'कम से कम 8 अक्षरों का पासवर्ड डालें'
+                  ? context.copy(
+                      hi: 'कम से कम 8 अक्षरों का पासवर्ड डालें',
+                      en: 'Enter at least 8 characters',
+                    )
                   : null,
             ),
             if (_createAccount) ...[
@@ -187,11 +233,17 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
                 onFieldSubmitted: (_) {
                   if (!_loading) _submit();
                 },
-                decoration: const InputDecoration(
-                  labelText: 'पासवर्ड दोबारा डालें',
+                decoration: InputDecoration(
+                  labelText: context.copy(
+                    hi: 'पासवर्ड दोबारा डालें',
+                    en: 'Confirm password',
+                  ),
                 ),
                 validator: (value) => value != _passwordController.text
-                    ? 'दोनों पासवर्ड एक जैसे होने चाहिए'
+                    ? context.copy(
+                        hi: 'दोनों पासवर्ड एक जैसे होने चाहिए',
+                        en: 'Passwords must match',
+                      )
                     : null,
               ),
             ],
@@ -216,15 +268,25 @@ class _EmailAuthScreenState extends ConsumerState<EmailAuthScreen> {
                         color: Colors.white,
                       ),
                     )
-                  : Text(_createAccount ? 'खाता बनाएँ' : 'लॉग इन करें'),
+                  : Text(
+                      _createAccount
+                          ? context.copy(hi: 'खाता बनाएँ', en: 'Create account')
+                          : context.copy(hi: 'लॉग इन करें', en: 'Sign in'),
+                    ),
             ),
             const SizedBox(height: AppSpacing.sm),
             TextButton(
               onPressed: _loading ? null : _switchMode,
               child: Text(
                 _createAccount
-                    ? 'पहले से खाता है? लॉग इन करें'
-                    : 'नया खाता बनाएँ',
+                    ? context.copy(
+                        hi: 'पहले से खाता है? लॉग इन करें',
+                        en: 'Already have an account? Sign in',
+                      )
+                    : context.copy(
+                        hi: 'नया खाता बनाएँ',
+                        en: 'Create a new account',
+                      ),
               ),
             ),
           ],

@@ -24,13 +24,22 @@ class CartController extends StateNotifier<Map<String, CartItem>> {
   CartController() : super(const {});
 
   void add(CatalogProduct product, CatalogVariant variant) {
+    addQuantity(product, variant, 1);
+  }
+
+  void addQuantity(
+    CatalogProduct product,
+    CatalogVariant variant,
+    int quantity,
+  ) {
     if (!variant.available) return;
+    if (quantity <= 0) return;
     final current = state[variant.id];
     state = {
       ...state,
       variant.id: current == null
-          ? CartItem(product: product, variant: variant, quantity: 1)
-          : current.copyWith(quantity: current.quantity + 1),
+          ? CartItem(product: product, variant: variant, quantity: quantity)
+          : current.copyWith(quantity: current.quantity + quantity),
     };
   }
 

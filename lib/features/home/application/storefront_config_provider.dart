@@ -47,3 +47,16 @@ final appearanceProvider = FutureProvider<Map<String, dynamic>>((ref) async {
   final value = row?['value'];
   return value is Map ? Map<String, dynamic>.from(value) : const {};
 });
+
+final defaultAddressProvider =
+    FutureProvider.autoDispose<Map<String, dynamic>?>((ref) async {
+      final client = ref.watch(supabaseBootstrapProvider).client!;
+      if (client.auth.currentUser == null) return null;
+      final row = await client
+          .from('addresses')
+          .select('label,locality,street,is_default')
+          .eq('is_default', true)
+          .limit(1)
+          .maybeSingle();
+      return row == null ? null : Map<String, dynamic>.from(row);
+    });

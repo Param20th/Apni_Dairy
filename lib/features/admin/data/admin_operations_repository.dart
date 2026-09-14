@@ -131,12 +131,61 @@ class AdminOperationsRepository {
         .limit(1000),
   );
 
+  Future<List<Map<String, dynamic>>> monthlyAccounts() async => _rows(
+    await client
+        .from('monthly_accounts')
+        .select('*,customers(name,email,phone),monthly_account_entries(*)')
+        .order('month', ascending: false)
+        .limit(1000),
+  );
+
+  Future<void> activateMonthlyAccount(
+    String customerId,
+    DateTime month,
+  ) => client.from('monthly_accounts').upsert({
+    'customer_id': customerId,
+    'month':
+        '${month.year.toString().padLeft(4, '0')}-${month.month.toString().padLeft(2, '0')}-01',
+    'total': 0,
+    'paid': 0,
+    'status': 'open',
+  }, onConflict: 'customer_id,month');
+
+  Future<void> recordMonthlyAdjustment({
+    required String customerId,
+    required DateTime month,
+    required num amount,
+    required String note,
+  }) => client.rpc(
+    'admin_record_monthly_adjustment',
+    params: {
+      'p_customer_id': customerId,
+      'p_month':
+          '${month.year.toString().padLeft(4, '0')}-${month.month.toString().padLeft(2, '0')}-01',
+      'p_amount': amount,
+      'p_note': note,
+    },
+  );
+
   Future<List<Map<String, dynamic>>> notifications() async => _rows(
     await client
         .from('notifications')
         .select('*,customers(name,phone,email)')
         .order('created_at', ascending: false)
         .limit(500),
+  );
+
+  Future<List<Map<String, dynamic>>> bulkEnquiries() async => _rows(
+    await client
+        .from('bulk_enquiries')
+        .select('*,customers(name,email,phone)')
+        .order('created_at', ascending: false)
+        .limit(500),
+  );
+
+  Future<void> updateBulkEnquiry(String id, String status) => client.rpc(
+    'admin_update_bulk_enquiry',
+    params: {'p_enquiry_id': id, 'p_status': status},
   );
 
   Future<List<Map<String, dynamic>>> activity() async => _rows(
@@ -179,26 +228,74 @@ class AdminOperationsRepository {
 
   Future<void> duplicateProduct(Map<String, dynamic> product) async {
     final dairyId = product['dairy_id'];
-    await client.from('products').insert({
-      'dairy_id': dairyId,
-      'name_hi': '${product['name_hi']} (कॉपी)',
-      'name_en': '${product['name_en'] ?? product['name_hi']} Copy',
-      'audio_text_hi': product['audio_text_hi'] ?? product['name_hi'],
-      'category': product['category'] ?? 'dairy',
-      'category_id': product['category_id'],
-      'size': product['size'] ?? 1,
-      'unit': product['unit'] ?? 'piece',
-      'price': product['price'] ?? 0,
-      'mrp': product['mrp'],
-      'featured': false,
-      'active': false,
-      'tags': product['tags'] ?? <String>[],
-      'supports_one_time': product['supports_one_time'] ?? true,
-      'supports_schedule': product['supports_schedule'] ?? true,
-      'min_order_quantity': product['min_order_quantity'] ?? 1,
-      'max_order_quantity': product['max_order_quantity'],
-      'max_daily_quantity': product['max_daily_quantity'],
-    });
+    final copiedProduct = await client
+        .from('products')
+        .insert({
+          'dairy_id': dairyId,
+          'name_hi': '${product['name_hi']} (कॉपी)',
+          'name_en': '${product['name_en'] ?? product['name_hi']} Copy',
+          'audio_text_hi': product['audio_text_hi'] ?? product['name_hi'],
+          'category': product['category'] ?? 'dairy',
+          'category_id': product['category_id'],
+          'size': product['size'] ?? 1,
+          'unit': product['unit'] ?? 'piece',
+          'price': product['price'] ?? 0,
+          'mrp': product['mrp'],
+          'featured': false,
+          'active': false,
+          'tags': product['tags'] ?? <String>[],
+          'supports_one_time': product['supports_one_time'] ?? true,
+          'supports_schedule': product['supports_schedule'] ?? true,
+          'min_order_quantity': product['min_order_quantity'] ?? 1,
+          'max_order_quantity': product['max_order_quantity'],
+          'max_daily_quantity': product['max_daily_quantity'],
+        })
+        .select('id')
+        .single();
+
+    final sourceVariants =
+        (product['product_variants'] as List? ?? const [])
+            .whereType<Map>()
+            .map(Map<String, dynamic>.from)
+            .where((variant) => variant['active'] != false)
+            .toList()
+          ..sort(
+            (a, b) => (a['sort_position'] as num? ?? 0).compareTo(
+              b['sort_position'] as num? ?? 0,
+            ),
+          );
+    if (sourceVariants.isEmpty) {
+      sourceVariants.add({
+        'pack_size': product['size'] ?? 1,
+        'unit': product['unit'] ?? 'piece',
+        'selling_price': product['price'] ?? 0,
+        'mrp': product['mrp'] ?? product['price'] ?? 0,
+        'is_default': true,
+      });
+    }
+
+    await replaceProductVariants('${copiedProduct['id']}', [
+      for (var index = 0; index < sourceVariants.length; index++)
+        {
+          'quantity_value': sourceVariants[index]['pack_size'] ?? 1,
+          'unit': sourceVariants[index]['unit'] ?? 'piece',
+          'price': sourceVariants[index]['selling_price'] ?? 0,
+          'mrp':
+              sourceVariants[index]['mrp'] ??
+              sourceVariants[index]['selling_price'] ??
+              0,
+          'stock': 0,
+          'low_stock_threshold': 0,
+          'is_default':
+              sourceVariants[index]['is_default'] == true ||
+              (!sourceVariants.any(
+                    (variant) => variant['is_default'] == true,
+                  ) &&
+                  index == 0),
+          'is_available': false,
+          'is_active': true,
+        },
+    ]);
   }
 
   Future<void> archiveProduct(String id, bool archived) => client
@@ -258,6 +355,20 @@ class AdminOperationsRepository {
           'p_quantity': quantity,
           'p_low_stock_threshold': threshold,
         },
+      );
+
+  Future<void> replaceProductVariants(
+    String productId,
+    List<Map<String, dynamic>> variants,
+  ) => client.rpc(
+    'admin_replace_product_variants',
+    params: {'p_product_id': productId, 'p_variants': variants},
+  );
+
+  Future<void> setProductAvailability(String productId, bool available) =>
+      client.rpc(
+        'admin_set_product_availability',
+        params: {'p_product_id': productId, 'p_available': available},
       );
 
   Future<void> saveCategory(Map<String, dynamic> values, {String? id}) async {
@@ -423,7 +534,7 @@ class AdminOperationsRepository {
       .eq('id', id);
 
   Future<void> createNotification(Map<String, dynamic> values) =>
-      client.from('notifications').insert(values);
+      client.from('notifications').insert({...values, 'audience': 'global'});
 
   Future<String> uploadImage(
     String bucket,

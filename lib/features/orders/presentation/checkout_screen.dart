@@ -1,6 +1,7 @@
 // ignore_for_file: curly_braces_in_flow_control_structures
 
 import 'package:apni_dairy/core/theme/app_colors.dart';
+import 'package:apni_dairy/core/localization/localized_text.dart';
 import 'package:apni_dairy/core/theme/app_tokens.dart';
 import 'package:apni_dairy/core/widgets/app_state_views.dart';
 import 'package:apni_dairy/core/widgets/responsive_page.dart';
@@ -60,23 +61,27 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final repo = CheckoutRepository(
       ref.watch(supabaseBootstrapProvider).client!,
     );
-    final items = ref.watch(cartProvider).values;
+    final items = ref.watch(cartProvider).values.toList();
     if (items.isEmpty) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Checkout')),
+        appBar: AppBar(
+          title: Text(context.copy(hi: 'चेकआउट', en: 'Checkout')),
+        ),
         body: EmptyState(
           title: 'कार्ट खाली है',
           message: 'ऑर्डर करने से पहले सामान चुनें।',
           icon: Icons.shopping_bag_outlined,
           action: FilledButton(
             onPressed: () => context.go('/products'),
-            child: const Text('सामान देखें'),
+            child: Text(context.copy(hi: 'सामान देखें', en: 'Browse products')),
           ),
         ),
       );
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('ऑर्डर पक्का करें')),
+      appBar: AppBar(
+        title: Text(context.copy(hi: 'ऑर्डर पक्का करें', en: 'Confirm order')),
+      ),
       body: ResponsivePage(
         child: FutureBuilder<List<dynamic>>(
           future: _load(repo),
@@ -114,6 +119,98 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
+                  context.copy(
+                    hi: 'सामान और मात्रा',
+                    en: 'Products and quantity',
+                  ),
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                ...items.map(
+                  (item) => Card(
+                    margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: AppSpacing.xs,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.product.nameFor(
+                                    Localizations.localeOf(context)
+                                        .languageCode,
+                                  ),
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium,
+                                ),
+                                Text(
+                                  '${item.variant.sizeLabel} × ${item.quantity}',
+                                  style: const TextStyle(
+                                    color: AppColors.mutedText,
+                                  ),
+                                ),
+                                Text(
+                                  context.copy(
+                                    hi: 'कुल ${item.variant.totalSizeLabel(item.quantity)} • ₹${item.total}',
+                                    en: 'Total ${item.variant.totalSizeLabel(item.quantity)} • ₹${item.total}',
+                                  ),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: context.copy(
+                              hi: 'मात्रा घटाएँ',
+                              en: 'Decrease quantity',
+                            ),
+                            onPressed: () => ref
+                                .read(cartProvider.notifier)
+                                .decrement(item.variant.id),
+                            icon: const Icon(Icons.remove_circle_outline),
+                          ),
+                          Semantics(
+                            label: context.copy(
+                              hi: '${item.product.nameFor('hi')} की मात्रा',
+                              en: 'Quantity for ${item.product.nameFor('en')}',
+                            ),
+                            value: '${item.quantity}',
+                            child: SizedBox(
+                              width: 32,
+                              child: Text(
+                                '${item.quantity}',
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: context.copy(
+                              hi: 'मात्रा बढ़ाएँ',
+                              en: 'Increase quantity',
+                            ),
+                            onPressed: item.variant.available
+                                ? () => ref
+                                      .read(cartProvider.notifier)
+                                      .add(item.product, item.variant)
+                                : null,
+                            icon: const Icon(Icons.add_circle_outline),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Text(
                   'आपकी जानकारी',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
@@ -121,21 +218,26 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 TextField(
                   controller: name,
                   textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(labelText: 'नाम *'),
+                  decoration: InputDecoration(
+                    labelText: context.copy(hi: 'नाम *', en: 'Name *'),
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 TextField(
                   controller: mobile,
                   keyboardType: TextInputType.phone,
                   textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(
-                    labelText: 'मोबाइल नंबर *',
+                  decoration: InputDecoration(
+                    labelText: context.copy(
+                      hi: 'मोबाइल नंबर *',
+                      en: 'Mobile number *',
+                    ),
                     prefixText: '+91 ',
                   ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 Text(
-                  'Delivery address',
+                  context.copy(hi: 'डिलीवरी पता', en: 'Delivery address'),
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: AppSpacing.sm),
@@ -155,8 +257,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                         )
                         .toList(),
                     onChanged: (value) => setState(() => addressId = value),
-                    decoration: const InputDecoration(
-                      labelText: 'Saved address',
+                    decoration: InputDecoration(
+                      labelText: context.copy(
+                        hi: 'सहेजा हुआ पता',
+                        en: 'Saved address',
+                      ),
                     ),
                   ),
                   TextButton.icon(
@@ -165,7 +270,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       addressId = null;
                     }),
                     icon: const Icon(Icons.add_location_alt_outlined),
-                    label: const Text('नया पता जोड़ें'),
+                    label: Text(
+                      context.copy(hi: 'नया पता जोड़ें', en: 'Add new address'),
+                    ),
                   ),
                 ] else
                   _AddressFields(
@@ -185,15 +292,22 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                               (slot) => DropdownMenuItem(
                                 value: '${slot['slot_type']}',
                                 child: Text(
-                                  '${slot['name_hi']} / ${slot['name_en']}',
+                                  Localizations.localeOf(context)
+                                              .languageCode ==
+                                          'en'
+                                      ? '${slot['name_en'] ?? ''}'
+                                      : '${slot['name_hi'] ?? ''}',
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                             )
                             .toList(),
                         onChanged: (value) => setState(() => window = value!),
-                        decoration: const InputDecoration(
-                          labelText: 'Delivery slot',
+                        decoration: InputDecoration(
+                          labelText: context.copy(
+                            hi: 'डिलीवरी समय',
+                            en: 'Delivery slot',
+                          ),
                         ),
                       ),
                     ),
@@ -202,8 +316,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                       child: InkWell(
                         onTap: _pickDate,
                         child: InputDecorator(
-                          decoration: const InputDecoration(
-                            labelText: 'Delivery date',
+                          decoration: InputDecoration(
+                            labelText: context.copy(
+                              hi: 'डिलीवरी तारीख',
+                              en: 'Delivery date',
+                            ),
                           ),
                           child: Text('${date.day}/${date.month}/${date.year}'),
                         ),
@@ -214,23 +331,39 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 const SizedBox(height: AppSpacing.sm),
                 DropdownButtonFormField<String>(
                   initialValue: payment,
-                  items: const [
+                  items: [
                     DropdownMenuItem(
                       value: 'cash_on_delivery',
-                      child: Text('Cash on delivery'),
+                      child: Text(
+                        context.copy(
+                          hi: 'कैश ऑन डिलीवरी',
+                          en: 'Cash on delivery',
+                        ),
+                      ),
                     ),
-                    DropdownMenuItem(value: 'upi', child: Text('Manual UPI')),
+                    DropdownMenuItem(
+                      value: 'upi',
+                      child: Text(
+                        context.copy(hi: 'मैन्युअल यूपीआई', en: 'Manual UPI'),
+                      ),
+                    ),
                   ],
                   onChanged: (value) => setState(() => payment = value!),
-                  decoration: const InputDecoration(
-                    labelText: 'Payment method',
+                  decoration: InputDecoration(
+                    labelText: context.copy(
+                      hi: 'भुगतान तरीका',
+                      en: 'Payment method',
+                    ),
                   ),
                 ),
                 if (payment == 'upi')
-                  const Padding(
-                    padding: EdgeInsets.only(top: AppSpacing.sm),
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.sm),
                     child: Text(
-                      'Payment selected: UPI\nPayment verification pending',
+                      context.copy(
+                        hi: 'यूपीआई चुना गया है\nभुगतान सत्यापन बाकी है',
+                        en: 'UPI selected\nPayment verification pending',
+                      ),
                       style: TextStyle(color: AppColors.mutedText),
                     ),
                   ),
@@ -238,8 +371,11 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 TextField(
                   controller: note,
                   maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'नोट (optional)',
+                  decoration: InputDecoration(
+                    labelText: context.copy(
+                      hi: 'नोट (वैकल्पिक)',
+                      en: 'Note (optional)',
+                    ),
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -250,7 +386,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Product subtotal'),
+                        Text(
+                          context.copy(
+                            hi: 'सामान का कुल',
+                            en: 'Product subtotal',
+                          ),
+                        ),
                         Text(
                           '₹${ref.watch(cartTotalProvider)}',
                           style: Theme.of(context).textTheme.titleLarge,
@@ -274,7 +415,12 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                         )
                       : const Icon(Icons.task_alt),
                   label: Text(
-                    submitting ? 'ऑर्डर भेजा जा रहा है…' : 'Place order',
+                    submitting
+                        ? context.copy(
+                            hi: 'ऑर्डर भेजा जा रहा है…',
+                            en: 'Placing order…',
+                          )
+                        : context.copy(hi: 'ऑर्डर करें', en: 'Place order'),
                   ),
                 ),
               ],
@@ -303,15 +449,28 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     if (name.text.trim().isEmpty) return _showError('अपना नाम डालें।');
     try {
       CheckoutRepository.normalizeIndianMobile(mobile.text);
-    } on FormatException catch (e) {
-      return _showError(e.message);
+    } on FormatException {
+      return _showError(
+        context.copy(
+          hi: 'सही 10 अंकों का भारतीय मोबाइल नंबर डालें।',
+          en: 'Enter a valid 10-digit Indian mobile number.',
+        ),
+      );
     }
     if (addressId == null) {
       if ([house, street, locality, pin].any((c) => c.text.trim().isEmpty))
-        return _showError('पूरा delivery address और PIN code डालें।');
+        return _showError(
+          context.copy(
+            hi: 'पूरा डिलीवरी पता और पिन कोड डालें।',
+            en: 'Enter the complete delivery address and PIN code.',
+          ),
+        );
       if (!areas.any((area) => '${area['postal_code']}' == pin.text.trim()))
         return _showError(
-          'अभी इस क्षेत्र में डिलीवरी उपलब्ध नहीं है।\nDelivery is currently unavailable in this area.',
+          context.copy(
+            hi: 'अभी इस क्षेत्र में डिलीवरी उपलब्ध नहीं है।',
+            en: 'Delivery is currently unavailable in this area.',
+          ),
         );
     }
     setState(() => submitting = true);
@@ -345,14 +504,17 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
             color: AppColors.primaryGreen,
             size: 48,
           ),
-          title: const Text('ऑर्डर मिल गया'),
+          title: Text(context.copy(hi: 'ऑर्डर मिल गया', en: 'Order received')),
           content: Text(
-            'Order ID: $id${payment == 'upi' ? '\nUPI verification pending.' : ''}',
+            context.copy(
+              hi: 'ऑर्डर आईडी: $id${payment == 'upi' ? '\nयूपीआई सत्यापन बाकी है।' : ''}',
+              en: 'Order ID: $id${payment == 'upi' ? '\nUPI verification pending.' : ''}',
+            ),
           ),
           actions: [
             FilledButton(
               onPressed: () => Navigator.pop(dialog),
-              child: const Text('ठीक है'),
+              child: Text(context.copy(hi: 'ठीक है', en: 'OK')),
             ),
           ],
         ),
@@ -372,21 +534,42 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       );
   }
 
-  static String _friendlyError(Object? error) {
+  String _friendlyError(Object? error) {
     final text = '$error'.toLowerCase();
     if (text.contains('anonymous') || text.contains('signup'))
-      return 'Checkout शुरू नहीं हो सका। Anonymous sign-in को Supabase Auth settings में enable करें।';
+      return context.copy(
+        hi: 'चेकआउट शुरू नहीं हो सका। कृपया सहायता से संपर्क करें।',
+        en: 'Checkout could not start. Please contact support.',
+      );
     if (text.contains('slot') && text.contains('full'))
-      return 'यह delivery slot भर चुका है। दूसरी तारीख या slot चुनें।';
+      return context.copy(
+        hi: 'यह डिलीवरी स्लॉट भर चुका है। दूसरी तारीख या स्लॉट चुनें।',
+        en: 'This delivery slot is full. Choose another date or slot.',
+      );
     if (text.contains('product unavailable') || text.contains('stock'))
-      return 'चुना हुआ सामान अब उपलब्ध नहीं है। Cart दोबारा जाँचें।';
+      return context.copy(
+        hi: 'चुना हुआ सामान अब उपलब्ध नहीं है। कार्ट दोबारा जाँचें।',
+        en: 'A selected product is no longer available. Check your cart.',
+      );
     if (text.contains('minimum order'))
-      return 'इस क्षेत्र की minimum order value पूरी नहीं हुई।';
+      return context.copy(
+        hi: 'इस क्षेत्र की न्यूनतम ऑर्डर राशि पूरी नहीं हुई।',
+        en: 'The minimum order value for this area has not been reached.',
+      );
     if (text.contains('delivery area'))
-      return 'अभी इस क्षेत्र में डिलीवरी उपलब्ध नहीं है।';
+      return context.copy(
+        hi: 'अभी इस क्षेत्र में डिलीवरी उपलब्ध नहीं है।',
+        en: 'Delivery is currently unavailable in this area.',
+      );
     if (text.contains('phone') || text.contains('customers_phone'))
-      return 'यह मोबाइल नंबर पहले से दूसरे account पर उपयोग हो रहा है। मौजूदा account से sign in करें।';
-    return 'ऑर्डर अभी नहीं हो सका। इंटरनेट जाँचें और दोबारा कोशिश करें।';
+      return context.copy(
+        hi: 'यह मोबाइल नंबर पहले से दूसरे खाते पर उपयोग हो रहा है। मौजूदा खाते से साइन इन करें।',
+        en: 'This mobile number is already used by another account. Sign in to that account.',
+      );
+    return context.copy(
+      hi: 'ऑर्डर अभी नहीं हो सका। इंटरनेट जाँचें और दोबारा कोशिश करें।',
+      en: 'The order could not be placed. Check your connection and try again.',
+    );
   }
 
   static String _addressLabel(Map<String, dynamic> a) =>
@@ -407,27 +590,33 @@ class _AddressFields extends StatelessWidget {
       TextField(
         controller: house,
         textInputAction: TextInputAction.next,
-        decoration: const InputDecoration(labelText: 'House / flat *'),
+        decoration: InputDecoration(
+          labelText: context.copy(hi: 'मकान / फ्लैट *', en: 'House / flat *'),
+        ),
       ),
       const SizedBox(height: AppSpacing.sm),
       TextField(
         controller: street,
         textInputAction: TextInputAction.next,
-        decoration: const InputDecoration(labelText: 'Street / address *'),
+        decoration: InputDecoration(
+          labelText: context.copy(hi: 'गली / पता *', en: 'Street / address *'),
+        ),
       ),
       const SizedBox(height: AppSpacing.sm),
       TextField(
         controller: locality,
         textInputAction: TextInputAction.next,
-        decoration: const InputDecoration(labelText: 'Locality *'),
+        decoration: InputDecoration(
+          labelText: context.copy(hi: 'इलाका *', en: 'Locality *'),
+        ),
       ),
       const SizedBox(height: AppSpacing.sm),
       TextField(
         controller: pin,
         keyboardType: TextInputType.number,
         maxLength: 6,
-        decoration: const InputDecoration(
-          labelText: 'PIN code *',
+        decoration: InputDecoration(
+          labelText: context.copy(hi: 'पिन कोड *', en: 'PIN code *'),
           counterText: '',
         ),
       ),

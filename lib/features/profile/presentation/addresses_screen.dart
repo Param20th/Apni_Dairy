@@ -1,9 +1,11 @@
 // ignore_for_file: curly_braces_in_flow_control_structures
 
 import 'package:apni_dairy/core/theme/app_colors.dart';
+import 'package:apni_dairy/core/localization/localized_text.dart';
 import 'package:apni_dairy/core/widgets/app_state_views.dart';
 import 'package:apni_dairy/core/widgets/responsive_page.dart';
 import 'package:apni_dairy/features/orders/data/checkout_repository.dart';
+import 'package:apni_dairy/features/home/application/storefront_config_provider.dart';
 import 'package:apni_dairy/services/supabase/supabase_bootstrap.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,11 +23,13 @@ class _AddressesScreenState extends ConsumerState<AddressesScreen> {
       ref.watch(supabaseBootstrapProvider).client!,
     );
     return Scaffold(
-      appBar: AppBar(title: const Text('मेरे पते')),
+      appBar: AppBar(
+        title: Text(context.copy(hi: 'मेरे पते', en: 'My addresses')),
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _edit(repo),
         icon: const Icon(Icons.add_location_alt_outlined),
-        label: const Text('नया पता'),
+        label: Text(context.copy(hi: 'नया पता', en: 'New address')),
       ),
       body: ResponsivePage(
         child: FutureBuilder<List<Map<String, dynamic>>>(
@@ -33,15 +37,32 @@ class _AddressesScreenState extends ConsumerState<AddressesScreen> {
           builder: (context, snapshot) {
             if (!snapshot.hasData)
               return snapshot.hasError
-                  ? const ErrorState(
-                      title: 'पते नहीं खुले',
-                      message: 'इंटरनेट जाँचें और दोबारा कोशिश करें।',
+                  ? ErrorState(
+                      title: context.copy(
+                        hi: 'पते नहीं खुले',
+                        en: 'Addresses could not open',
+                      ),
+                      message: context.copy(
+                        hi: 'इंटरनेट जाँचें और दोबारा कोशिश करें।',
+                        en: 'Check your connection and try again.',
+                      ),
                     )
-                  : const LoadingState(label: 'पते लोड हो रहे हैं…');
+                  : LoadingState(
+                      label: context.copy(
+                        hi: 'पते लोड हो रहे हैं…',
+                        en: 'Loading addresses…',
+                      ),
+                    );
             if (snapshot.data!.isEmpty)
-              return const EmptyState(
-                title: 'कोई saved address नहीं है',
-                message: 'Checkout या यहाँ से अपना पहला पता जोड़ें।',
+              return EmptyState(
+                title: context.copy(
+                  hi: 'कोई पता सेव नहीं है',
+                  en: 'No saved address',
+                ),
+                message: context.copy(
+                  hi: 'चेकआउट या यहाँ से अपना पहला पता जोड़ें।',
+                  en: 'Add your first address here or during checkout.',
+                ),
                 icon: Icons.location_on_outlined,
               );
             return Column(
@@ -59,33 +80,44 @@ class _AddressesScreenState extends ConsumerState<AddressesScreen> {
                           '${address['house_number'] ?? ''} ${address['street']}',
                         ),
                         subtitle: Text(
-                          '${address['locality']} – ${address['postal_code']}${address['is_default'] == true ? '\nDefault address' : ''}',
+                          '${address['locality']} – ${address['postal_code']}${address['is_default'] == true ? '\n${context.copy(hi: 'डिफ़ॉल्ट पता', en: 'Default address')}' : ''}',
                         ),
                         trailing: PopupMenuButton<String>(
                           onSelected: (action) async {
                             if (action == 'edit') await _edit(repo, address);
                             if (action == 'default') {
                               await repo.setDefaultAddress('${address['id']}');
+                              ref.invalidate(defaultAddressProvider);
                               if (mounted) setState(() {});
                             }
                             if (action == 'delete') {
                               await repo.deleteAddress('${address['id']}');
+                              ref.invalidate(defaultAddressProvider);
                               if (mounted) setState(() {});
                             }
                           },
                           itemBuilder: (_) => [
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'edit',
-                              child: Text('Edit'),
+                              child: Text(
+                                context.copy(hi: 'बदलें', en: 'Edit'),
+                              ),
                             ),
                             if (address['is_default'] != true)
-                              const PopupMenuItem(
+                              PopupMenuItem(
                                 value: 'default',
-                                child: Text('Set default'),
+                                child: Text(
+                                  context.copy(
+                                    hi: 'डिफ़ॉल्ट बनाएँ',
+                                    en: 'Set default',
+                                  ),
+                                ),
                               ),
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'delete',
-                              child: Text('Delete'),
+                              child: Text(
+                                context.copy(hi: 'हटाएँ', en: 'Delete'),
+                              ),
                             ),
                           ],
                         ),
@@ -111,7 +143,11 @@ class _AddressesScreenState extends ConsumerState<AddressesScreen> {
     final saved = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: Text(row == null ? 'नया पता' : 'पता बदलें'),
+        title: Text(
+          row == null
+              ? context.copy(hi: 'नया पता', en: 'New address')
+              : context.copy(hi: 'पता बदलें', en: 'Edit address'),
+        ),
         content: SizedBox(
           width: 480,
           child: Column(
@@ -119,21 +155,32 @@ class _AddressesScreenState extends ConsumerState<AddressesScreen> {
             children: [
               TextField(
                 controller: house,
-                decoration: const InputDecoration(labelText: 'House / flat *'),
+                decoration: InputDecoration(
+                  labelText: context.copy(
+                    hi: 'मकान / फ्लैट *',
+                    en: 'House / flat *',
+                  ),
+                ),
               ),
               TextField(
                 controller: street,
-                decoration: const InputDecoration(labelText: 'Street *'),
+                decoration: InputDecoration(
+                  labelText: context.copy(hi: 'गली / सड़क *', en: 'Street *'),
+                ),
               ),
               TextField(
                 controller: locality,
-                decoration: const InputDecoration(labelText: 'Locality *'),
+                decoration: InputDecoration(
+                  labelText: context.copy(hi: 'इलाका *', en: 'Locality *'),
+                ),
               ),
               TextField(
                 controller: pin,
                 keyboardType: TextInputType.number,
                 maxLength: 6,
-                decoration: const InputDecoration(labelText: 'PIN code *'),
+                decoration: InputDecoration(
+                  labelText: context.copy(hi: 'पिन कोड *', en: 'PIN code *'),
+                ),
               ),
             ],
           ),
@@ -141,11 +188,11 @@ class _AddressesScreenState extends ConsumerState<AddressesScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Cancel'),
+            child: Text(context.copy(hi: 'रद्द करें', en: 'Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('Save'),
+            child: Text(context.copy(hi: 'सेव करें', en: 'Save')),
           ),
         ],
       ),
@@ -161,12 +208,18 @@ class _AddressesScreenState extends ConsumerState<AddressesScreen> {
           locality: locality.text.trim(),
           postalCode: pin.text.trim(),
         );
+        ref.invalidate(defaultAddressProvider);
         if (mounted) setState(() {});
       } catch (_) {
         if (mounted)
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Address could not be saved.'),
+            SnackBar(
+              content: Text(
+                context.copy(
+                  hi: 'पता सेव नहीं हो सका।',
+                  en: 'Address could not be saved.',
+                ),
+              ),
               backgroundColor: AppColors.error,
             ),
           );

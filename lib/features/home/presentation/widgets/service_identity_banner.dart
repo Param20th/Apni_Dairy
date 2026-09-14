@@ -1,4 +1,5 @@
 import 'package:apni_dairy/core/theme/app_colors.dart';
+import 'package:apni_dairy/core/localization/localized_text.dart';
 import 'package:apni_dairy/core/theme/app_tokens.dart';
 import 'package:flutter/material.dart';
 
@@ -10,7 +11,10 @@ class ServiceIdentityBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     container: true,
-    label: 'अपनी दुकान, अपनों के लिए। ताज़गी, भरोसा, समय पर, अपनापन। रोज़ की ज़रूरतें, आपकी अपनी लोकल दुकान से।',
+    label: context.copy(
+      hi: 'अपनी दुकान, अपनों के लिए। ताज़गी, भरोसा, समय पर, अपनापन। रोज़ की ज़रूरतें, आपकी अपनी लोकल दुकान से।',
+      en: 'Apni Dukaan, for your family. Freshness, trust, on-time service and local care.',
+    ),
     child: Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
@@ -72,7 +76,11 @@ class _ServiceMessage extends StatelessWidget {
           : CrossAxisAlignment.start,
       children: [
         Text(
-          headline ?? 'अपनी दुकान,\nअपनों के लिए।',
+          headline ??
+              context.copy(
+                hi: 'अपनी दुकान,\nअपनों के लिए।',
+                en: 'Apni Dukaan,\nfor your family.',
+              ),
           textAlign: centered ? TextAlign.center : TextAlign.start,
           style: Theme.of(context).textTheme.headlineMedium?.copyWith(
             color: Colors.white,
@@ -81,20 +89,32 @@ class _ServiceMessage extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        const Wrap(
+        Wrap(
           alignment: WrapAlignment.center,
           spacing: AppSpacing.xs,
           runSpacing: AppSpacing.xs,
           children: [
-            _PromiseWord(label: 'ताज़गी'),
-            _PromiseWord(label: 'भरोसा'),
-            _PromiseWord(label: 'समय पर'),
-            _PromiseWord(label: 'अपनापन'),
+            _PromiseWord(
+              label: context.copy(hi: 'ताज़गी', en: 'Fresh'),
+            ),
+            _PromiseWord(
+              label: context.copy(hi: 'भरोसा', en: 'Trusted'),
+            ),
+            _PromiseWord(
+              label: context.copy(hi: 'समय पर', en: 'On time'),
+            ),
+            _PromiseWord(
+              label: context.copy(hi: 'अपनापन', en: 'Local care'),
+            ),
           ],
         ),
         const SizedBox(height: AppSpacing.md),
         Text(
-          description ?? 'रोज़ की ज़रूरतें, आपकी अपनी लोकल दुकान से।',
+          description ??
+              context.copy(
+                hi: 'रोज़ की ज़रूरतें, आपकी अपनी लोकल दुकान से।',
+                en: 'Everyday essentials from your own local shop.',
+              ),
           textAlign: centered ? TextAlign.center : TextAlign.start,
           style: Theme.of(context).textTheme.bodyMedium
               ?.copyWith(color: Colors.white, height: 1.5),

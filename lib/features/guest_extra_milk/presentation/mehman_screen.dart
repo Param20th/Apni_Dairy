@@ -1,6 +1,7 @@
 // ignore_for_file: curly_braces_in_flow_control_structures
 
 import 'package:apni_dairy/core/theme/app_colors.dart';
+import 'package:apni_dairy/core/localization/localized_text.dart';
 import 'package:apni_dairy/core/theme/app_tokens.dart';
 import 'package:apni_dairy/core/widgets/app_state_views.dart';
 import 'package:apni_dairy/core/widgets/responsive_page.dart';
@@ -18,20 +19,22 @@ class MehmanScreen extends ConsumerWidget {
     final products = ref.watch(productsProvider);
     final count = ref.watch(cartCountProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('मेहमान आ गए?')),
+      appBar: AppBar(
+        title: Text(context.copy(hi: 'मेहमान आ गए?', en: 'Guests arrived?')),
+      ),
       body: ResponsivePage(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Card(
               color: AppColors.orange.withValues(alpha: 0.12),
-              child: const Padding(
+              child: Padding(
                 padding: EdgeInsets.all(AppSpacing.lg),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'मेहमान आ गए?',
+                      context.copy(hi: 'मेहमान आ गए?', en: 'Guests arrived?'),
                       style: TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.w700,
@@ -39,18 +42,33 @@ class MehmanScreen extends ConsumerWidget {
                       ),
                     ),
                     SizedBox(height: AppSpacing.xs),
-                    Text('Need something extra today?'),
+                    Text(
+                      context.copy(
+                        hi: 'आज कुछ अतिरिक्त चाहिए?',
+                        en: 'Need something extra today?',
+                      ),
+                    ),
                   ],
                 ),
               ),
             ),
             const SizedBox(height: AppSpacing.md),
             products.when(
-              loading: () =>
-                  const LoadingState(label: 'Quick products loading…'),
+              loading: () => LoadingState(
+                label: context.copy(
+                  hi: 'जल्दी के सामान लोड हो रहे हैं…',
+                  en: 'Loading quick products…',
+                ),
+              ),
               error: (_, _) => ErrorState(
-                title: 'Products unavailable',
-                message: 'Please check the connection.',
+                title: context.copy(
+                  hi: 'सामान उपलब्ध नहीं है',
+                  en: 'Products unavailable',
+                ),
+                message: context.copy(
+                  hi: 'कृपया इंटरनेट जाँचें।',
+                  en: 'Please check the connection.',
+                ),
                 onRetry: () => ref.invalidate(productsProvider),
               ),
               data: (items) {
@@ -62,9 +80,15 @@ class MehmanScreen extends ConsumerWidget {
                     .take(8)
                     .toList();
                 if (available.isEmpty)
-                  return const EmptyState(
-                    title: 'अभी कोई उत्पाद उपलब्ध नहीं है।',
-                    message: 'Available products will appear here.',
+                  return EmptyState(
+                    title: context.copy(
+                      hi: 'अभी कोई सामान उपलब्ध नहीं है।',
+                      en: 'No products are available right now.',
+                    ),
+                    message: context.copy(
+                      hi: 'उपलब्ध सामान यहाँ दिखाई देगा।',
+                      en: 'Available products will appear here.',
+                    ),
                     icon: Icons.local_drink_outlined,
                   );
                 return Column(
@@ -79,7 +103,11 @@ class MehmanScreen extends ConsumerWidget {
                             color: AppColors.primaryGreen,
                           ),
                         ),
-                        title: Text(product.nameHi),
+                        title: Text(
+                          product.nameFor(
+                            Localizations.localeOf(context).languageCode,
+                          ),
+                        ),
                         subtitle: Text(
                           '${variant.sizeLabel} • ₹${variant.price}',
                         ),
@@ -91,13 +119,16 @@ class MehmanScreen extends ConsumerWidget {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
-                                  '${product.nameHi} cart में जोड़ा गया',
+                                  context.copy(
+                                    hi: '${product.nameFor('hi')} कार्ट में जोड़ा गया',
+                                    en: '${product.nameFor('en')} added to cart',
+                                  ),
                                 ),
                               ),
                             );
                           },
                           icon: const Icon(Icons.add),
-                          label: const Text('Add'),
+                          label: Text(context.copy(hi: 'जोड़ें', en: 'Add')),
                         ),
                       ),
                     );
@@ -110,7 +141,12 @@ class MehmanScreen extends ConsumerWidget {
               FilledButton.icon(
                 onPressed: () => context.push('/cart'),
                 icon: const Icon(Icons.shopping_cart_checkout),
-                label: Text('Cart खोलें ($count)'),
+                label: Text(
+                  context.copy(
+                    hi: 'कार्ट खोलें ($count)',
+                    en: 'Open cart ($count)',
+                  ),
+                ),
               ),
             ],
           ],

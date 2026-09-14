@@ -37,8 +37,10 @@ class CatalogRepository {
   }
 
   CatalogProduct _mapProduct(Map<String, dynamic> row) {
-    final images = (row['product_images'] as List<dynamic>? ?? const []);
-    for (final image in images.cast<Map<String, dynamic>>()) {
+    final images = (row['product_images'] as List<dynamic>? ?? const [])
+        .map((image) => Map<String, dynamic>.from(image as Map))
+        .toList();
+    for (final image in images) {
       final path = image['storage_path'] as String?;
       if (path != null) {
         image['public_url'] = _client.storage
@@ -46,14 +48,15 @@ class CatalogRepository {
             .getPublicUrl(path);
       }
     }
-    return CatalogProduct.fromJson(row);
+    return CatalogProduct.fromJson({...row, 'product_images': images});
   }
 
   static const _productSelect = '''
     id,name_hi,name_en,category_id,short_description_hi,description_hi,
+    short_description_en,description_en,
     freshness_info,image_url,
     product_images(storage_path,is_primary,sort_position),
-    product_variants(id,unit,pack_size,mrp,selling_price,sort_position,
+    product_variants(id,unit,pack_size,mrp,selling_price,sort_position,active,is_default,
       inventory(quantity,availability)),
     product_sources(source_name,source_location,quality_check_message)
   ''';

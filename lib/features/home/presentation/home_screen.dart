@@ -1,4 +1,5 @@
 import 'package:apni_dairy/core/theme/app_colors.dart';
+import 'package:apni_dairy/core/localization/localized_text.dart';
 import 'package:apni_dairy/core/theme/app_tokens.dart';
 import 'package:apni_dairy/core/widgets/apni_brand_logo.dart';
 import 'package:apni_dairy/core/widgets/apni_section_header.dart';
@@ -10,6 +11,7 @@ import 'package:apni_dairy/features/cart/application/cart_controller.dart';
 import 'package:apni_dairy/features/home/presentation/widgets/service_identity_banner.dart';
 import 'package:apni_dairy/features/home/application/storefront_config_provider.dart';
 import 'package:apni_dairy/features/products/application/catalog_providers.dart';
+import 'package:apni_dairy/features/notifications/application/notification_providers.dart';
 import 'package:apni_dairy/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -73,7 +75,7 @@ class HomeScreen extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '${offer[language == 'hi' ? 'title_hi' : 'title_en'] ?? offer['title_hi'] ?? ''}',
+                              '${offer[language == 'hi' ? 'title_hi' : 'title_en'] ?? ''}',
                               style: Theme.of(context).textTheme.titleMedium,
                             ),
                             if ('${offer[language == 'hi' ? 'description_hi' : 'description_en'] ?? ''}'
@@ -135,7 +137,7 @@ class HomeScreen extends ConsumerWidget {
                       icon: Icons.menu_book_outlined,
                       title: strings.monthlyAccount,
                       subtitle: strings.monthlyAccountSubtitle,
-                      onTap: () => context.push('/profile'),
+                      onTap: () => context.push('/monthly-account'),
                     ),
                   ],
                 );
@@ -150,48 +152,59 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-class _HomeHeader extends StatelessWidget {
+class _HomeHeader extends ConsumerWidget {
   const _HomeHeader({required this.strings});
   final AppLocalizations strings;
 
   @override
-  Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      const ApniBrandLogo(size: 68, compact: true),
-      const SizedBox(width: AppSpacing.sm),
-      Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              strings.greeting,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: AppSpacing.xxs),
-            Text(
-              strings.homeQuestion,
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            ActionChip(
-              avatar: const Icon(
-                Icons.location_on_outlined,
-                size: AppSizes.iconSmall,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final address = ref.watch(defaultAddressProvider).valueOrNull;
+    final addressLabel = address == null
+        ? strings.addressUnavailable
+        : '${address['label'] ?? context.copy(hi: 'घर', en: 'Home')} • ${address['locality'] ?? address['street']}';
+    final unread = ref.watch(unreadNotificationsProvider);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const ApniBrandLogo(size: 68, compact: true),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                strings.greeting,
+                style: Theme.of(context).textTheme.titleMedium,
               ),
-              label: Text(strings.addressUnavailable),
-              onPressed: () => context.push('/profile'),
-            ),
-          ],
+              const SizedBox(height: AppSpacing.xxs),
+              Text(
+                strings.homeQuestion,
+                style: Theme.of(context).textTheme.headlineMedium,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              ActionChip(
+                avatar: const Icon(
+                  Icons.location_on_outlined,
+                  size: AppSizes.iconSmall,
+                ),
+                label: Text(addressLabel),
+                onPressed: () => context.push('/addresses'),
+              ),
+            ],
+          ),
         ),
-      ),
-      IconButton(
-        onPressed: () => context.push('/profile'),
-        tooltip: strings.account,
-        icon: const Icon(Icons.account_circle_outlined),
-      ),
-    ],
-  );
+        Badge(
+          isLabelVisible: unread > 0,
+          label: Text('$unread'),
+          child: IconButton(
+            onPressed: () => context.push('/notifications'),
+            tooltip: context.copy(hi: 'सूचनाएँ', en: 'Notifications'),
+            icon: const Icon(Icons.notifications_outlined),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _SearchCard extends StatelessWidget {
@@ -225,12 +238,15 @@ class _SearchCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'सामान खोजें',
+                    context.copy(hi: 'सामान खोजें', en: 'Search products'),
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   const SizedBox(height: AppSpacing.xxs),
                   Text(
-                    'नाम लिखकर उपलब्ध सामान देखें',
+                    context.copy(
+                      hi: 'नाम लिखकर उपलब्ध सामान देखें',
+                      en: 'Find available products by name',
+                    ),
                     style: Theme.of(context).textTheme.bodyMedium
                         ?.copyWith(color: AppColors.mutedText),
                   ),
@@ -270,12 +286,18 @@ class _CatalogHomeSections extends ConsumerWidget {
         categories.when(
           loading: () => const _HomeSkeleton(height: 92),
           error: (_, _) => _InlineMessage(
-            message: 'श्रेणियाँ अभी नहीं खुल सकीं।',
+            message: context.copy(
+              hi: 'श्रेणियाँ अभी नहीं खुल सकीं।',
+              en: 'Categories could not load right now.',
+            ),
             onRetry: () => ref.invalidate(categoriesProvider),
           ),
           data: (items) => items.isEmpty
-              ? const _InlineMessage(
-                  message: 'दुकान में श्रेणियाँ जुड़ने पर यहाँ दिखाई देंगी।',
+              ? _InlineMessage(
+                  message: context.copy(
+                    hi: 'दुकान में श्रेणियाँ जुड़ने पर यहाँ दिखाई देंगी।',
+                    en: 'Categories will appear here when added to the store.',
+                  ),
                 )
               : Wrap(
                   spacing: AppSpacing.sm,
@@ -284,7 +306,9 @@ class _CatalogHomeSections extends ConsumerWidget {
                       .take(5)
                       .map(
                         (category) => _CategoryTile(
-                          label: category.nameHi,
+                          label: category.nameFor(
+                            Localizations.localeOf(context).languageCode,
+                          ),
                           onTap: () =>
                               context.push('/products?category=${category.id}'),
                         ),
@@ -294,7 +318,7 @@ class _CatalogHomeSections extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.xxl),
         ApniSectionHeader(
-          title: 'आज उपलब्ध',
+          title: context.copy(hi: 'आज उपलब्ध', en: 'Available today'),
           actionLabel: strings.seeAll,
           onAction: () => context.push('/products'),
         ),
@@ -302,13 +326,19 @@ class _CatalogHomeSections extends ConsumerWidget {
         products.when(
           loading: () => const _HomeSkeleton(height: 280),
           error: (_, _) => _InlineMessage(
-            message: 'उपलब्ध सामान अभी नहीं खुल सका।',
+            message: context.copy(
+              hi: 'उपलब्ध सामान अभी नहीं खुल सका।',
+              en: 'Available products could not load right now.',
+            ),
             onRetry: () => ref.invalidate(productsProvider),
           ),
           data: (items) {
             if (items.isEmpty) {
-              return const _InlineMessage(
-                message: 'आज उपलब्ध सामान दुकान से जुड़ने पर यहाँ दिखाई देगा।',
+              return _InlineMessage(
+                message: context.copy(
+                  hi: 'आज उपलब्ध सामान दुकान से जुड़ने पर यहाँ दिखाई देगा।',
+                  en: 'Available products will appear here when added to the store.',
+                ),
               );
             }
             final visible = items.take(4).toList();
@@ -321,32 +351,33 @@ class _CatalogHomeSections extends ConsumerWidget {
                   crossAxisCount: constraints.maxWidth >= 760 ? 4 : 2,
                   crossAxisSpacing: AppSpacing.sm,
                   mainAxisSpacing: AppSpacing.sm,
-                  childAspectRatio: .66,
+                  childAspectRatio: .48,
                 ),
                 itemBuilder: (context, index) {
                   final product = visible[index];
-                  final variant = product.firstVariant;
                   return ProductCard(
-                    name: product.nameHi,
-                    size: variant?.sizeLabel ?? 'माप उपलब्ध नहीं',
-                    price: variant?.price ?? 0,
-                    available: variant?.available ?? false,
+                    key: ValueKey(product.id),
+                    name: product.nameFor(
+                      Localizations.localeOf(context).languageCode,
+                    ),
+                    variants: product.variants,
                     imageUrl: product.imageUrl,
                     onTap: () => context.push('/products/${product.id}'),
-                    onAdd: variant == null
-                        ? null
-                        : () {
-                            ref
-                                .read(cartProvider.notifier)
-                                .add(product, variant);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  '${product.nameHi} टोकरी में जोड़ा गया',
-                                ),
-                              ),
-                            );
-                          },
+                    onAdd: (variant, packCount) {
+                      ref
+                          .read(cartProvider.notifier)
+                          .addQuantity(product, variant, packCount);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            context.copy(
+                              hi: '${product.nameFor('hi')} कार्ट में जोड़ा गया',
+                              en: '${product.nameFor('en')} added to cart',
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   );
                 },
               ),
@@ -402,7 +433,7 @@ class _InlineMessage extends StatelessWidget {
         if (onRetry != null)
           IconButton(
             onPressed: onRetry,
-            tooltip: 'दोबारा कोशिश करें',
+            tooltip: context.copy(hi: 'दोबारा कोशिश करें', en: 'Try again'),
             icon: const Icon(Icons.refresh_rounded),
           ),
       ],
@@ -416,7 +447,7 @@ class _HomeSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'जानकारी लोड हो रही है',
+    label: context.copy(hi: 'जानकारी लोड हो रही है', en: 'Loading information'),
     child: Container(
       height: height,
       decoration: BoxDecoration(

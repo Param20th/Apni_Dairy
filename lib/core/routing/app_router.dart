@@ -6,6 +6,7 @@ import 'package:apni_dairy/features/home/presentation/home_screen.dart';
 import 'package:apni_dairy/features/guest_extra_milk/presentation/mehman_screen.dart';
 import 'package:apni_dairy/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:apni_dairy/features/orders/presentation/orders_screen.dart';
+import 'package:apni_dairy/features/orders/presentation/order_detail_screen.dart';
 import 'package:apni_dairy/features/orders/presentation/checkout_screen.dart';
 import 'package:apni_dairy/features/profile/presentation/account_screen.dart';
 import 'package:apni_dairy/features/profile/presentation/addresses_screen.dart';
@@ -16,6 +17,11 @@ import 'package:apni_dairy/features/shared/presentation/configuration_screen.dar
 import 'package:apni_dairy/features/shared/presentation/not_found_screen.dart';
 import 'package:apni_dairy/features/splash/presentation/splash_screen.dart';
 import 'package:apni_dairy/features/subscriptions/presentation/schedule_screen.dart';
+import 'package:apni_dairy/features/bulk_orders/presentation/bulk_order_screen.dart';
+import 'package:apni_dairy/features/monthly_account/presentation/monthly_account_screen.dart';
+import 'package:apni_dairy/features/notifications/presentation/notifications_screen.dart';
+import 'package:apni_dairy/features/source_story/presentation/source_story_screen.dart';
+import 'package:apni_dairy/features/support/presentation/help_support_screen.dart';
 import 'package:apni_dairy/services/supabase/supabase_bootstrap.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -78,35 +84,41 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/checkout', builder: (c, s) => const CheckoutScreen()),
       GoRoute(path: '/orders', builder: (c, s) => const OrdersScreen()),
       GoRoute(
+        path: '/orders/:orderId',
+        builder: (c, s) =>
+            OrderDetailScreen(orderId: s.pathParameters['orderId']!),
+      ),
+      GoRoute(
         path: '/recurring-milk',
         builder: (c, s) => const ScheduleScreen(),
       ),
       GoRoute(path: '/mehman', builder: (c, s) => const MehmanScreen()),
-      _page(
-        '/bulk-order',
-        'पार्टी या फंक्शन का ऑर्डर',
-        'WhatsApp या फोन से सीधे बात करें।',
-        Icons.inventory_2_outlined,
-      ),
-      _page(
-        '/source-story',
-        'आपकी डेयरी',
-        'सिर्फ़ सत्यापित source और freshness जानकारी।',
-        Icons.storefront_outlined,
+      GoRoute(path: '/bulk-order', builder: (c, s) => const BulkOrderScreen()),
+      GoRoute(
+        path: '/source-story',
+        builder: (c, s) =>
+            SourceStoryScreen(productId: s.uri.queryParameters['product']),
       ),
       GoRoute(path: '/profile', builder: (c, s) => const AccountScreen()),
       GoRoute(path: '/addresses', builder: (c, s) => const AddressesScreen()),
+      GoRoute(
+        path: '/notifications',
+        builder: (c, s) => const NotificationsScreen(),
+      ),
+      GoRoute(
+        path: '/monthly-account',
+        builder: (c, s) => const MonthlyAccountScreen(),
+      ),
       _page(
         '/voice',
         'बोलकर ऑर्डर करें',
         'सुनना, समझना, जाँचना और फिर पुष्टि।',
         Icons.mic_outlined,
       ),
-      _page(
-        '/help',
-        'मदद',
-        'कॉल, WhatsApp और आम कामों के आसान रास्ते।',
-        Icons.support_agent_outlined,
+      GoRoute(
+        path: '/help',
+        builder: (c, s) =>
+            HelpSupportScreen(orderId: s.uri.queryParameters['order']),
       ),
     ],
   );
@@ -138,7 +150,10 @@ bool _isKnownPath(String path) =>
       '/source-story',
       '/profile',
       '/addresses',
+      '/notifications',
+      '/monthly-account',
       '/voice',
       '/help',
     }.contains(path) ||
-    RegExp(r'^/products/[^/]+$').hasMatch(path);
+    RegExp(r'^/products/[^/]+$').hasMatch(path) ||
+    RegExp(r'^/orders/[^/]+$').hasMatch(path);

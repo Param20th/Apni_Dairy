@@ -102,7 +102,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get greeting => 'Namaste';
+  String get greeting => 'Hello';
 
   @override
   String get homeQuestion => 'What does your home need today?';

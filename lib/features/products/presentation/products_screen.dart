@@ -1,4 +1,5 @@
 import 'package:apni_dairy/core/theme/app_tokens.dart';
+import 'package:apni_dairy/core/localization/localized_text.dart';
 import 'package:apni_dairy/core/widgets/app_bottom_navigation.dart';
 import 'package:apni_dairy/core/widgets/app_state_views.dart';
 import 'package:apni_dairy/core/widgets/product_card.dart';
@@ -24,13 +25,26 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
     final products = ref.watch(productsProvider);
     return Scaffold(
       floatingActionButton: const WhatsAppSupportButton(),
-      appBar: AppBar(title: const Text('सामान')),
+      appBar: AppBar(
+        title: Text(context.copy(hi: 'सामान', en: 'Products')),
+      ),
       bottomNavigationBar: const AppBottomNavigation(currentIndex: 1),
       body: products.when(
-        loading: () => const LoadingState(label: 'सामान लोड हो रहा है…'),
+        loading: () => LoadingState(
+          label: context.copy(
+            hi: 'सामान लोड हो रहा है…',
+            en: 'Loading products…',
+          ),
+        ),
         error: (_, _) => ErrorState(
-          title: 'सामान नहीं खुला',
-          message: 'इंटरनेट जाँचें और दोबारा कोशिश करें।',
+          title: context.copy(
+            hi: 'सामान नहीं खुला',
+            en: 'Products could not open',
+          ),
+          message: context.copy(
+            hi: 'इंटरनेट जाँचें और दोबारा कोशिश करें।',
+            en: 'Check your connection and try again.',
+          ),
           onRetry: () => ref.invalidate(productsProvider),
         ),
         data: (items) {
@@ -52,8 +66,11 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                 TextField(
                   onChanged: (value) => setState(() => _query = value),
                   textInputAction: TextInputAction.search,
-                  decoration: const InputDecoration(
-                    labelText: 'Product ढूँढें',
+                  decoration: InputDecoration(
+                    labelText: context.copy(
+                      hi: 'सामान ढूँढें',
+                      en: 'Search products',
+                    ),
                     prefixIcon: Icon(Icons.search),
                   ),
                 ),
@@ -61,11 +78,23 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                 if (filtered.isEmpty)
                   EmptyState(
                     title: query.isEmpty
-                        ? 'अभी कोई product नहीं है'
-                        : 'कोई product नहीं मिला',
+                        ? context.copy(
+                            hi: 'अभी कोई सामान नहीं है',
+                            en: 'No products yet',
+                          )
+                        : context.copy(
+                            hi: 'कोई सामान नहीं मिला',
+                            en: 'No products found',
+                          ),
                     message: query.isEmpty
-                        ? 'दुकान में सामान जुड़ते ही यहाँ दिखाई देगा।'
-                        : 'दूसरा नाम लिखकर खोजें।',
+                        ? context.copy(
+                            hi: 'दुकान में सामान जुड़ते ही यहाँ दिखाई देगा।',
+                            en: 'Products will appear here when added to the store.',
+                          )
+                        : context.copy(
+                            hi: 'दूसरा नाम लिखकर खोजें।',
+                            en: 'Try another search term.',
+                          ),
                     icon: Icons.inventory_2_outlined,
                   )
                 else
@@ -82,32 +111,33 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                             : 2,
                         crossAxisSpacing: AppSpacing.sm,
                         mainAxisSpacing: AppSpacing.sm,
-                        childAspectRatio: .67,
+                        childAspectRatio: .48,
                       ),
                       itemBuilder: (context, index) {
                         final product = filtered[index];
-                        final variant = product.firstVariant;
                         return ProductCard(
-                          name: product.nameHi,
-                          size: variant?.sizeLabel ?? 'Size उपलब्ध नहीं',
-                          price: variant?.price ?? 0,
-                          available: variant?.available ?? false,
+                          key: ValueKey(product.id),
+                          name: product.nameFor(
+                            Localizations.localeOf(context).languageCode,
+                          ),
+                          variants: product.variants,
                           imageUrl: product.imageUrl,
                           onTap: () => context.push('/products/${product.id}'),
-                          onAdd: variant == null
-                              ? null
-                              : () {
-                                  ref
-                                      .read(cartProvider.notifier)
-                                      .add(product, variant);
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        '${product.nameHi} cart में जोड़ा गया',
-                                      ),
-                                    ),
-                                  );
-                                },
+                          onAdd: (variant, packCount) {
+                            ref
+                                .read(cartProvider.notifier)
+                                .addQuantity(product, variant, packCount);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  context.copy(
+                                    hi: '${product.nameFor('hi')} कार्ट में जोड़ा गया',
+                                    en: '${product.nameFor('en')} added to cart',
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
                         );
                       },
                     ),

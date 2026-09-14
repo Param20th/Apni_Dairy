@@ -4,6 +4,7 @@ class CustomerRoutine {
   const CustomerRoutine({
     required this.id,
     required this.productName,
+    required this.productNameEn,
     required this.quantity,
     required this.morningQuantity,
     required this.eveningQuantity,
@@ -13,10 +14,12 @@ class CustomerRoutine {
     required this.variantId,
     required this.addressId,
     required this.deliveryWindow,
+    required this.nextDeliveryDate,
   });
 
   final String id;
   final String productName;
+  final String? productNameEn;
   final num quantity;
   final num morningQuantity;
   final num eveningQuantity;
@@ -26,6 +29,13 @@ class CustomerRoutine {
   final String? variantId;
   final String? addressId;
   final String deliveryWindow;
+  final DateTime? nextDeliveryDate;
+
+  String productNameFor(String languageCode) => languageCode == 'en'
+      ? (productNameEn?.trim().isNotEmpty == true
+            ? productNameEn!
+            : productName)
+      : productName;
 
   factory CustomerRoutine.fromJson(Map<String, dynamic> json) {
     final product = json['products'];
@@ -35,6 +45,7 @@ class CustomerRoutine {
     return CustomerRoutine(
       id: json['id'] as String,
       productName: productRow?['name_hi'] as String? ?? 'उत्पाद',
+      productNameEn: productRow?['name_en'] as String?,
       quantity: json['quantity'] as num,
       morningQuantity: json['morning_quantity'] as num,
       eveningQuantity: json['evening_quantity'] as num,
@@ -46,6 +57,9 @@ class CustomerRoutine {
       deliveryWindow: '${json['time_slot_start']}'.compareTo('12:00') < 0
           ? 'morning'
           : 'evening',
+      nextDeliveryDate: json['next_delivery_date'] == null
+          ? null
+          : DateTime.tryParse('${json['next_delivery_date']}'),
     );
   }
 }
@@ -61,7 +75,7 @@ class RoutineRepository {
     final rows = await _client
         .from('routines')
         .select(
-          'id,quantity,morning_quantity,evening_quantity,active_days,status,start_date,variant_id,address_id,time_slot_start,products(name_hi)',
+          'id,quantity,morning_quantity,evening_quantity,active_days,status,start_date,next_delivery_date,variant_id,address_id,time_slot_start,products(name_hi,name_en)',
         )
         .eq('customer_id', userId)
         .neq('status', 'cancelled')

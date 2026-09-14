@@ -1,4 +1,5 @@
 import 'package:apni_dairy/core/theme/app_colors.dart';
+import 'package:apni_dairy/core/localization/localized_text.dart';
 import 'package:apni_dairy/core/theme/app_tokens.dart';
 import 'package:apni_dairy/core/widgets/app_state_views.dart';
 import 'package:apni_dairy/core/widgets/responsive_page.dart';
@@ -17,16 +18,26 @@ class CartScreen extends ConsumerWidget {
     final total = ref.watch(cartTotalProvider);
     return Scaffold(
       floatingActionButton: const WhatsAppSupportButton(),
-      appBar: AppBar(title: const Text('आपका Cart')),
+      appBar: AppBar(
+        title: Text(context.copy(hi: 'आपका कार्ट', en: 'Your cart')),
+      ),
       body: ResponsivePage(
         child: items.isEmpty
             ? EmptyState(
-                title: 'Cart खाली है',
-                message: 'अपनी ज़रूरत का सामान चुनकर cart में डालें।',
+                title: context.copy(
+                  hi: 'कार्ट खाली है',
+                  en: 'Your cart is empty',
+                ),
+                message: context.copy(
+                  hi: 'अपनी ज़रूरत का सामान चुनकर कार्ट में डालें।',
+                  en: 'Choose what you need and add it to your cart.',
+                ),
                 icon: Icons.shopping_bag_outlined,
                 action: ElevatedButton(
                   onPressed: () => context.go('/categories'),
-                  child: const Text('सामान देखें'),
+                  child: Text(
+                    context.copy(hi: 'सामान देखें', en: 'Browse products'),
+                  ),
                 ),
               )
             : Column(
@@ -65,13 +76,25 @@ class CartScreen extends ConsumerWidget {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      item.product.nameHi,
+                                      item.product.nameFor(
+                                        Localizations.localeOf(context)
+                                            .languageCode,
+                                      ),
                                       style: Theme.of(context)
                                           .textTheme
                                           .titleMedium,
                                     ),
                                     Text(
-                                      '${item.variant.sizeLabel} • ₹${item.variant.price}',
+                                      '${item.variant.sizeLabel} × ${item.quantity}',
+                                    ),
+                                    Text(
+                                      context.copy(
+                                        hi: '₹${item.variant.price} प्रति पैक • कुल ${item.variant.totalSizeLabel(item.quantity)}',
+                                        en: '₹${item.variant.price} per pack • Total ${item.variant.totalSizeLabel(item.quantity)}',
+                                      ),
+                                      style: const TextStyle(
+                                        color: AppColors.mutedText,
+                                      ),
                                     ),
                                     Text(
                                       '₹${item.total}',
@@ -88,7 +111,10 @@ class CartScreen extends ConsumerWidget {
                                     onPressed: () => ref
                                         .read(cartProvider.notifier)
                                         .add(item.product, item.variant),
-                                    tooltip: 'एक और जोड़ें',
+                                    tooltip: context.copy(
+                                      hi: 'एक और जोड़ें',
+                                      en: 'Add one more',
+                                    ),
                                     icon: const Icon(Icons.add_circle_outline),
                                   ),
                                   Text(
@@ -101,7 +127,10 @@ class CartScreen extends ConsumerWidget {
                                     onPressed: () => ref
                                         .read(cartProvider.notifier)
                                         .decrement(item.variant.id),
-                                    tooltip: 'एक कम करें',
+                                    tooltip: context.copy(
+                                      hi: 'एक कम करें',
+                                      en: 'Remove one',
+                                    ),
                                     icon: const Icon(
                                       Icons.remove_circle_outline,
                                     ),
@@ -123,7 +152,7 @@ class CartScreen extends ConsumerWidget {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            'Item total',
+                            context.copy(hi: 'कुल सामान', en: 'Item total'),
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
                           Text(
@@ -135,14 +164,19 @@ class CartScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: AppSpacing.sm),
-                  const Text(
-                    'Delivery fee और payment options address चुनने के बाद स्पष्ट दिखेंगे.',
+                  Text(
+                    context.copy(
+                      hi: 'डिलीवरी शुल्क और भुगतान विकल्प पता चुनने के बाद स्पष्ट दिखेंगे।',
+                      en: 'Delivery fee and payment options will appear after you select an address.',
+                    ),
                     style: TextStyle(color: AppColors.mutedText),
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   ElevatedButton(
                     onPressed: () => context.push('/checkout'),
-                    child: const Text('Order करें'),
+                    child: Text(
+                      context.copy(hi: 'ऑर्डर करें', en: 'Place order'),
+                    ),
                   ),
                 ],
               ),
