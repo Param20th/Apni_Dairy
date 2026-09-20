@@ -14,12 +14,14 @@ class AppEnvironment {
     const definedUrl = String.fromEnvironment('SUPABASE_URL');
     const definedKey = String.fromEnvironment('SUPABASE_ANON_KEY');
     return AppEnvironment(
-      supabaseUrl: definedUrl.isNotEmpty
-          ? definedUrl
-          : dotenv.env['SUPABASE_URL'] ?? '',
-      supabaseAnonKey: definedKey.isNotEmpty
-          ? definedKey
-          : dotenv.env['SUPABASE_ANON_KEY'] ?? '',
+      supabaseUrl: (definedUrl.isNotEmpty
+              ? definedUrl
+              : dotenv.env['SUPABASE_URL'] ?? '')
+          .trim(),
+      supabaseAnonKey: (definedKey.isNotEmpty
+              ? definedKey
+              : dotenv.env['SUPABASE_ANON_KEY'] ?? '')
+          .trim(),
     );
   }
   final String supabaseUrl;

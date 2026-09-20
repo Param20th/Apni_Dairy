@@ -6,8 +6,8 @@ void main() {
   test('loads local Supabase configuration when dart-defines are absent', () {
     dotenv.loadFromString(
       envString: '''
-SUPABASE_URL=https://example.supabase.co
-SUPABASE_ANON_KEY=sb_publishable_test_key
+SUPABASE_URL="  https://example.supabase.co  "
+SUPABASE_ANON_KEY="  sb_publishable_test_key  "
 ''',
     );
 
