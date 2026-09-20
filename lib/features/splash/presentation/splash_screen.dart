@@ -17,9 +17,12 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final boot = ref.read(supabaseBootstrapProvider);
+      final user = boot.client?.auth.currentUser;
       if (!boot.isConfigured || boot.error != null) {
         context.go('/configuration');
-      } else if (boot.client?.auth.currentUser != null) {
+      } else if (user != null &&
+          !user.isAnonymous &&
+          user.appMetadata['internal_admin_gate'] != true) {
         context.go('/home');
       } else {
         context.go('/onboarding');

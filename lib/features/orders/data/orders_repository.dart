@@ -5,9 +5,10 @@ import 'package:apni_dairy/features/cart/application/cart_controller.dart';
 import 'package:apni_dairy/models/catalog_models.dart';
 
 class ReorderResult {
-  const ReorderResult({required this.items, required this.unavailable});
+  const ReorderResult({required this.items, required this.unavailableItems});
   final List<CartItem> items;
-  final int unavailable;
+  final List<String> unavailableItems;
+  int get unavailable => unavailableItems.length;
   int get addedCount => items.fold(0, (total, item) => total + item.quantity);
 }
 
@@ -81,14 +82,23 @@ class OrdersRepository {
   }
 
   Future<ReorderResult> buildReorder(String orderId) async {
+    final customerId = client.auth.currentUser?.id;
+    if (customerId == null) throw StateError('Authentication required.');
+    final order = await client
+        .from('orders')
+        .select('id')
+        .eq('id', orderId)
+        .eq('customer_id', customerId)
+        .maybeSingle();
+    if (order == null) throw StateError('Order not found.');
     final rows = await client
         .from('order_items')
         .select(
-          'quantity,products(id,name_hi,name_en,category_id,description_hi,description_en,image_url,active,supports_one_time,max_order_quantity),product_variants(id,unit,pack_size,mrp,selling_price,active,inventory(quantity,availability))',
+          'quantity,products(id,name_hi,name_en,category_id,description_hi,description_en,image_url,active,supports_one_time,min_order_quantity,max_order_quantity),product_variants(id,unit,pack_size,mrp,selling_price,active,inventory(quantity,availability))',
         )
         .eq('order_id', orderId);
     final items = <CartItem>[];
-    var unavailable = 0;
+    final unavailableItems = <String>[];
     for (final raw in rows) {
       final row = Map<String, dynamic>.from(raw);
       final productRow = row['products'] is Map
@@ -97,17 +107,21 @@ class OrdersRepository {
       final variantRow = row['product_variants'] is Map
           ? Map<String, dynamic>.from(row['product_variants'] as Map)
           : null;
+      final itemName =
+          productRow?['name_en']?.toString().trim().isNotEmpty == true
+          ? '${productRow!['name_en']}'
+          : '${productRow?['name_hi'] ?? 'Product'}';
       if (productRow == null ||
           variantRow == null ||
           productRow['active'] != true ||
           productRow['supports_one_time'] != true ||
           variantRow['active'] != true) {
-        unavailable++;
+        unavailableItems.add(itemName);
         continue;
       }
       final variant = CatalogVariant.fromJson(variantRow);
       if (!variant.available) {
-        unavailable++;
+        unavailableItems.add(itemName);
         continue;
       }
       final requested = (row['quantity'] as num? ?? 0).round();
@@ -119,12 +133,13 @@ class OrdersRepository {
           : null;
       final stock = (inventoryRow?['quantity'] as num? ?? 0).floor();
       final maxOrder = (productRow['max_order_quantity'] as num?)?.floor();
+      final minOrder = (productRow['min_order_quantity'] as num?)?.ceil() ?? 1;
       final allowed = maxOrder == null
           ? stock
           : (stock < maxOrder ? stock : maxOrder);
       final quantity = requested.clamp(0, allowed).toInt();
-      if (quantity <= 0) {
-        unavailable++;
+      if (quantity < minOrder) {
+        unavailableItems.add(itemName);
         continue;
       }
       final product = CatalogProduct(
@@ -142,9 +157,9 @@ class OrdersRepository {
       items.add(
         CartItem(product: product, variant: variant, quantity: quantity),
       );
-      if (quantity < requested) unavailable++;
+      if (quantity < requested) unavailableItems.add(itemName);
     }
-    return ReorderResult(items: items, unavailable: unavailable);
+    return ReorderResult(items: items, unavailableItems: unavailableItems);
   }
 
   Future<void> cancelOrder(String orderId) async {

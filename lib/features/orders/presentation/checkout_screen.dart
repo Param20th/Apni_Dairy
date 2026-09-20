@@ -22,7 +22,9 @@ class CheckoutScreen extends ConsumerStatefulWidget {
 
 class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   String? addressId;
-  String window = 'morning', payment = 'cash_on_delivery';
+  String window = 'morning',
+      payment = 'cash_on_delivery',
+      paymentPlan = 'pay_now';
   DateTime date = DateTime.now();
   bool submitting = false, addingAddress = false, identityLoaded = false;
   final name = TextEditingController(), mobile = TextEditingController();
@@ -330,32 +332,75 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 DropdownButtonFormField<String>(
-                  initialValue: payment,
+                  initialValue: paymentPlan,
                   items: [
                     DropdownMenuItem(
-                      value: 'cash_on_delivery',
+                      value: 'pay_now',
                       child: Text(
                         context.copy(
-                          hi: 'कैश ऑन डिलीवरी',
-                          en: 'Cash on delivery',
+                          hi: 'डिलीवरी पर भुगतान',
+                          en: 'Pay on delivery',
                         ),
                       ),
                     ),
                     DropdownMenuItem(
-                      value: 'upi',
+                      value: 'monthly',
                       child: Text(
-                        context.copy(hi: 'मैन्युअल यूपीआई', en: 'Manual UPI'),
+                        context.copy(
+                          hi: 'महीने के अंत में भुगतान',
+                          en: 'Pay at end of month',
+                        ),
                       ),
                     ),
                   ],
-                  onChanged: (value) => setState(() => payment = value!),
+                  onChanged: (value) => setState(() => paymentPlan = value!),
                   decoration: InputDecoration(
                     labelText: context.copy(
-                      hi: 'भुगतान तरीका',
-                      en: 'Payment method',
+                      hi: 'भुगतान योजना',
+                      en: 'Payment plan',
                     ),
                   ),
                 ),
+                const SizedBox(height: AppSpacing.sm),
+                if (paymentPlan == 'monthly')
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                    child: Text(
+                      context.copy(
+                        hi: 'यह ऑर्डर आपके मासिक खाते में जुड़ेगा। भुगतान डिलीवरी पर नहीं लिया जाएगा।',
+                        en: 'This order will be added to your monthly account and remain unpaid until settlement.',
+                      ),
+                      style: const TextStyle(color: AppColors.mutedText),
+                    ),
+                  )
+                else
+                  DropdownButtonFormField<String>(
+                    initialValue: payment,
+                    items: [
+                      DropdownMenuItem(
+                        value: 'cash_on_delivery',
+                        child: Text(
+                          context.copy(
+                            hi: 'कैश ऑन डिलीवरी',
+                            en: 'Cash on delivery',
+                          ),
+                        ),
+                      ),
+                      DropdownMenuItem(
+                        value: 'upi',
+                        child: Text(
+                          context.copy(hi: 'मैन्युअल यूपीआई', en: 'Manual UPI'),
+                        ),
+                      ),
+                    ],
+                    onChanged: (value) => setState(() => payment = value!),
+                    decoration: InputDecoration(
+                      labelText: context.copy(
+                        hi: 'भुगतान तरीका',
+                        en: 'Payment method',
+                      ),
+                    ),
+                  ),
                 if (payment == 'upi')
                   Padding(
                     padding: const EdgeInsets.only(top: AppSpacing.sm),
@@ -489,8 +534,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         addressId: selectedAddress,
         date: date,
         window: window,
-        paymentMethod: payment,
-        paymentPlan: 'pay_now',
+        paymentMethod: paymentPlan == 'monthly' ? 'cash_on_delivery' : payment,
+        paymentPlan: paymentPlan,
         note: note.text.trim().isEmpty ? null : note.text.trim(),
         requestId: requestId,
       );
@@ -507,8 +552,18 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
           title: Text(context.copy(hi: 'ऑर्डर मिल गया', en: 'Order received')),
           content: Text(
             context.copy(
-              hi: 'ऑर्डर आईडी: $id${payment == 'upi' ? '\nयूपीआई सत्यापन बाकी है।' : ''}',
-              en: 'Order ID: $id${payment == 'upi' ? '\nUPI verification pending.' : ''}',
+              hi:
+                  'ऑर्डर आईडी: $id${paymentPlan == 'monthly'
+                      ? '\nराशि मासिक खाते में जोड़ दी गई है।'
+                      : payment == 'upi'
+                      ? '\nयूपीआई सत्यापन बाकी है।'
+                      : ''}',
+              en:
+                  'Order ID: $id${paymentPlan == 'monthly'
+                      ? '\nThe amount was added to your monthly account.'
+                      : payment == 'upi'
+                      ? '\nUPI verification pending.'
+                      : ''}',
             ),
           ),
           actions: [

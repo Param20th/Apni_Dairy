@@ -170,6 +170,12 @@ class _RoutineCard extends StatelessWidget {
                     ),
                   ),
                   PopupMenuItem(
+                    value: 'edit',
+                    child: Text(
+                      context.copy(hi: 'शेड्यूल बदलें', en: 'Edit schedule'),
+                    ),
+                  ),
+                  PopupMenuItem(
                     value: 'cancel',
                     child: Text(
                       context.copy(
@@ -291,6 +297,7 @@ Future<void> _routineAction(
       if (value == null || value <= 0) return;
       await repo.changeQuantity(routine.id, value, routine.deliveryWindow);
     }
+    if (action == 'edit') await _editRoutine(context, ref, routine);
     ref.invalidate(customerRoutinesProvider);
     if (context.mounted)
       ScaffoldMessenger.of(context).showSnackBar(
@@ -314,6 +321,221 @@ Future<void> _routineAction(
         ),
       );
   }
+}
+
+Future<void> _editRoutine(
+  BuildContext context,
+  WidgetRef ref,
+  CustomerRoutine routine,
+) async {
+  final repo = ref.read(routineRepositoryProvider)!;
+  final values = await Future.wait([
+    repo.routineProducts(),
+    repo.addresses(),
+    repo.slots(),
+  ]);
+  final products = values[0];
+  final addresses = values[1];
+  final slots = values[2];
+  if (products.isEmpty || addresses.isEmpty || slots.isEmpty) {
+    throw StateError('Schedule options are unavailable.');
+  }
+  String productId = routine.productId;
+  List<Map<String, dynamic>> variantsFor(String id) =>
+      ((products.firstWhere((p) => '${p['id']}' == id)['product_variants']
+                  as List?) ??
+              const [])
+          .map((value) => Map<String, dynamic>.from(value as Map))
+          .where((variant) {
+            final inventory = variant['inventory'];
+            final row = inventory is Map
+                ? inventory
+                : inventory is List && inventory.isNotEmpty
+                ? inventory.first as Map
+                : null;
+            return row != null && (row['quantity'] as num? ?? 0) > 0;
+          })
+          .toList();
+  var variants = variantsFor(productId);
+  if (variants.isEmpty)
+    throw StateError('The scheduled product is unavailable.');
+  String variantId = variants.any((v) => '${v['id']}' == routine.variantId)
+      ? routine.variantId!
+      : '${variants.first['id']}';
+  String addressId = addresses.any((a) => '${a['id']}' == routine.addressId)
+      ? routine.addressId!
+      : '${addresses.first['id']}';
+  String window =
+      slots.any((s) => '${s['slot_type']}' == routine.deliveryWindow)
+      ? routine.deliveryWindow
+      : '${slots.first['slot_type']}';
+  final quantity = TextEditingController(text: '${routine.quantity}');
+  var endDate = routine.endDate;
+  final saved = await showDialog<bool>(
+    context: context,
+    builder: (dialog) => StatefulBuilder(
+      builder: (context, set) => AlertDialog(
+        title: Text(context.copy(hi: 'शेड्यूल बदलें', en: 'Edit schedule')),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: productId,
+                isExpanded: true,
+                items: products
+                    .map(
+                      (p) => DropdownMenuItem(
+                        value: '${p['id']}',
+                        child: Text(
+                          context.isEnglish
+                              ? '${p['name_en'] ?? p['name_hi']}'
+                              : '${p['name_hi']}',
+                        ),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) => set(() {
+                  productId = value!;
+                  variants = variantsFor(productId);
+                  variantId = '${variants.first['id']}';
+                }),
+                decoration: InputDecoration(
+                  labelText: context.copy(hi: 'उत्पाद', en: 'Product'),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              DropdownButtonFormField<String>(
+                initialValue: variantId,
+                items: variants
+                    .map(
+                      (v) => DropdownMenuItem(
+                        value: '${v['id']}',
+                        child: Text('${v['pack_size']} ${v['unit']}'),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) => set(() => variantId = value!),
+                decoration: InputDecoration(
+                  labelText: context.copy(hi: 'पैक', en: 'Variant'),
+                ),
+              ),
+              TextField(
+                controller: quantity,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: context.copy(hi: 'मात्रा', en: 'Quantity'),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              DropdownButtonFormField<String>(
+                initialValue: addressId,
+                isExpanded: true,
+                items: addresses
+                    .map(
+                      (a) => DropdownMenuItem(
+                        value: '${a['id']}',
+                        child: Text(
+                          '${a['house_number'] ?? ''} ${a['street'] ?? ''}, ${a['locality'] ?? ''}',
+                        ),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) => set(() => addressId = value!),
+                decoration: InputDecoration(
+                  labelText: context.copy(hi: 'पता', en: 'Address'),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              DropdownButtonFormField<String>(
+                initialValue: window,
+                items: slots
+                    .map(
+                      (s) => DropdownMenuItem(
+                        value: '${s['slot_type']}',
+                        child: Text(
+                          context.isEnglish
+                              ? '${s['name_en']}'
+                              : '${s['name_hi']}',
+                        ),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) => set(() => window = value!),
+                decoration: InputDecoration(
+                  labelText: context.copy(
+                    hi: 'डिलीवरी स्लॉट',
+                    en: 'Delivery slot',
+                  ),
+                ),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  context.copy(
+                    hi: 'समाप्ति तारीख (वैकल्पिक)',
+                    en: 'End date (optional)',
+                  ),
+                ),
+                subtitle: Text(
+                  endDate == null
+                      ? context.copy(
+                          hi: 'रद्द करने तक जारी',
+                          en: 'Continue until cancelled',
+                        )
+                      : '${endDate!.day}/${endDate!.month}/${endDate!.year}',
+                ),
+                trailing: const Icon(Icons.calendar_today_outlined),
+                onTap: () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    firstDate: routine.startDate,
+                    lastDate: DateTime.now().add(const Duration(days: 365)),
+                    initialDate: endDate ?? routine.startDate,
+                  );
+                  if (picked != null) set(() => endDate = picked);
+                },
+              ),
+              if (endDate != null)
+                TextButton(
+                  onPressed: () => set(() => endDate = null),
+                  child: Text(
+                    context.copy(
+                      hi: 'समाप्ति तारीख हटाएँ',
+                      en: 'Clear end date',
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: Text(context.copy(hi: 'रद्द करें', en: 'Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialog, true),
+            child: Text(context.copy(hi: 'सेव करें', en: 'Save')),
+          ),
+        ],
+      ),
+    ),
+  );
+  final parsed = num.tryParse(quantity.text);
+  quantity.dispose();
+  if (saved != true || parsed == null || parsed <= 0) return;
+  await repo.updateSchedule(
+    routine: routine,
+    productId: productId,
+    variantId: variantId,
+    addressId: addressId,
+    quantity: parsed,
+    activeDays: routine.activeDays,
+    window: window,
+    startDate: routine.startDate,
+    endDate: endDate,
+  );
 }
 
 Future<void> _createRoutine(BuildContext context, WidgetRef ref) async {
@@ -364,6 +586,7 @@ Future<void> _createRoutine(BuildContext context, WidgetRef ref) async {
     final days = <int>{1, 2, 3, 4, 5, 6, 7};
     final quantity = TextEditingController(text: '1');
     DateTime start = DateTime.now().add(const Duration(days: 1));
+    DateTime? endDate;
     final saved = await showDialog<bool>(
       context: context,
       builder: (dialog) => StatefulBuilder(
@@ -530,6 +753,42 @@ Future<void> _createRoutine(BuildContext context, WidgetRef ref) async {
                       if (chosen != null) set(() => start = chosen);
                     },
                   ),
+                  ListTile(
+                    title: Text(
+                      context.copy(
+                        hi: 'समाप्ति तारीख (वैकल्पिक)',
+                        en: 'End date (optional)',
+                      ),
+                    ),
+                    subtitle: Text(
+                      endDate == null
+                          ? context.copy(
+                              hi: 'रद्द करने तक जारी',
+                              en: 'Continue until cancelled',
+                            )
+                          : '${endDate!.day}/${endDate!.month}/${endDate!.year}',
+                    ),
+                    trailing: const Icon(Icons.event_available_outlined),
+                    onTap: () async {
+                      final chosen = await showDatePicker(
+                        context: context,
+                        firstDate: start,
+                        lastDate: DateTime.now().add(const Duration(days: 365)),
+                        initialDate: endDate ?? start,
+                      );
+                      if (chosen != null) set(() => endDate = chosen);
+                    },
+                  ),
+                  if (endDate != null)
+                    TextButton(
+                      onPressed: () => set(() => endDate = null),
+                      child: Text(
+                        context.copy(
+                          hi: 'समाप्ति तारीख हटाएँ',
+                          en: 'Clear end date',
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -560,6 +819,7 @@ Future<void> _createRoutine(BuildContext context, WidgetRef ref) async {
       activeDays: days.toList()..sort(),
       window: window,
       startDate: start,
+      endDate: endDate,
     );
     ref.invalidate(customerRoutinesProvider);
     if (context.mounted)

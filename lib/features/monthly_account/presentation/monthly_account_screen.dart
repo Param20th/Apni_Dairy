@@ -149,7 +149,7 @@ class _AccountCard extends StatelessWidget {
                         : Icons.north_east,
                     color: AppColors.primaryGreen,
                   ),
-                  title: Text(_entryLabel(context, '${entry['entry_type']}')),
+                  title: Text(_entryLabel(context, entry)),
                   subtitle: Text('${entry['created_at']}'.split('T').first),
                   trailing: Text(
                     '₹${entry['amount']}\n₹${entry['resulting_balance']}',
@@ -186,10 +186,30 @@ class _Amount extends StatelessWidget {
   );
 }
 
-String _entryLabel(BuildContext context, String type) => switch (type) {
-  'purchase' => context.copy(hi: 'खरीद', en: 'Purchase'),
-  'payment' => context.copy(hi: 'भुगतान', en: 'Payment'),
-  'adjustment' => context.copy(hi: 'समायोजन', en: 'Adjustment'),
-  'previous_balance' => context.copy(hi: 'पिछला बाकी', en: 'Previous balance'),
-  _ => type,
-};
+String _entryLabel(BuildContext context, Map<String, dynamic> entry) {
+  final type = '${entry['entry_type']}';
+  final order = entry['orders'] as Map?;
+  final items = (order?['order_items'] as List? ?? const []);
+  final names = items
+      .map((raw) {
+        final item = raw as Map;
+        final product = item['products'] as Map?;
+        return context.isEnglish
+            ? '${item['product_name_en'] ?? product?['name_en'] ?? ''}'
+            : '${item['product_name_hi'] ?? product?['name_hi'] ?? ''}';
+      })
+      .where((name) => name.trim().isNotEmpty)
+      .join(', ');
+  if (type == 'purchase' && names.isNotEmpty) return names;
+  return switch (type) {
+    'purchase' => context.copy(hi: 'खरीद', en: 'Purchase'),
+    'payment' => context.copy(hi: 'भुगतान', en: 'Payment'),
+    'adjustment' => context.copy(hi: 'समायोजन', en: 'Adjustment'),
+    'reversal' => context.copy(hi: 'ऑर्डर रद्द', en: 'Order reversal'),
+    'previous_balance' => context.copy(
+      hi: 'पिछला बाकी',
+      en: 'Previous balance',
+    ),
+    _ => type,
+  };
+}

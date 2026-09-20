@@ -1,5 +1,5 @@
 import 'package:apni_dairy/core/widgets/foundation_screen.dart';
-import 'package:apni_dairy/features/auth/presentation/email_auth_screen.dart';
+import 'package:apni_dairy/features/auth/presentation/mobile_pin_auth_screen.dart';
 import 'package:apni_dairy/features/admin/presentation/admin_dashboard_screen.dart';
 import 'package:apni_dairy/features/cart/presentation/cart_screen.dart';
 import 'package:apni_dairy/features/home/presentation/home_screen.dart';
@@ -40,7 +40,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           !setupPaths.contains(path)) {
         return '/configuration';
       }
-      final authenticated = bootstrap.client?.auth.currentUser != null;
+      final user = bootstrap.client?.auth.currentUser;
+      final authenticated =
+          user != null &&
+          !user.isAnonymous &&
+          user.appMetadata['internal_admin_gate'] != true;
       const public = {
         '/splash',
         '/configuration',
@@ -66,7 +70,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (c, s) => ConfigurationScreen(failed: bootstrap.error != null),
       ),
       GoRoute(path: '/onboarding', builder: (c, s) => const OnboardingScreen()),
-      GoRoute(path: '/login', builder: (c, s) => const EmailAuthScreen()),
+      GoRoute(path: '/login', builder: (c, s) => const MobilePinAuthScreen()),
       GoRoute(path: '/admin', builder: (c, s) => const AdminDashboardScreen()),
       GoRoute(path: '/home', builder: (c, s) => const HomeScreen()),
       GoRoute(path: '/categories', builder: (c, s) => const CategoriesScreen()),

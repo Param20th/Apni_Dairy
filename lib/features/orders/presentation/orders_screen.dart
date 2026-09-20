@@ -238,13 +238,14 @@ class _OrderTrackingCardState extends ConsumerState<_OrderTrackingCard> {
               en: 'No products from the previous order are currently available.',
             )
           : context.copy(
-              hi: '${result.addedCount} वस्तुएँ कार्ट में जोड़ी गईं।${result.unavailable > 0 ? ' ${result.unavailable} उपलब्ध नहीं हैं।' : ''}',
-              en: '${result.addedCount} items added to cart.${result.unavailable > 0 ? ' ${result.unavailable} are unavailable.' : ''}',
+              hi: '${result.addedCount} वस्तुएँ कार्ट में जोड़ी गईं।${result.unavailable > 0 ? ' उपलब्ध नहीं: ${result.unavailableItems.join(', ')}.' : ''}',
+              en: '${result.addedCount} items added to cart.${result.unavailable > 0 ? ' Unavailable: ${result.unavailableItems.join(', ')}.' : ''}',
             );
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
       if (result.items.isNotEmpty) context.push('/cart');
-    } catch (_) {
+    } catch (error) {
+      debugPrint('Order again failed: $error');
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

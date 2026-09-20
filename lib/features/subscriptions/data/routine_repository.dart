@@ -11,6 +11,8 @@ class CustomerRoutine {
     required this.activeDays,
     required this.status,
     required this.startDate,
+    required this.endDate,
+    required this.productId,
     required this.variantId,
     required this.addressId,
     required this.deliveryWindow,
@@ -26,6 +28,8 @@ class CustomerRoutine {
   final List<int> activeDays;
   final String status;
   final DateTime startDate;
+  final DateTime? endDate;
+  final String productId;
   final String? variantId;
   final String? addressId;
   final String deliveryWindow;
@@ -52,6 +56,10 @@ class CustomerRoutine {
       activeDays: (json['active_days'] as List<dynamic>).cast<int>(),
       status: json['status'] as String,
       startDate: DateTime.parse(json['start_date'] as String),
+      endDate: json['end_date'] == null
+          ? null
+          : DateTime.tryParse('${json['end_date']}'),
+      productId: '${json['product_id']}',
       variantId: json['variant_id'] as String?,
       addressId: json['address_id'] as String?,
       deliveryWindow: '${json['time_slot_start']}'.compareTo('12:00') < 0
@@ -75,7 +83,7 @@ class RoutineRepository {
     final rows = await _client
         .from('routines')
         .select(
-          'id,quantity,morning_quantity,evening_quantity,active_days,status,start_date,next_delivery_date,variant_id,address_id,time_slot_start,products(name_hi,name_en)',
+          'id,product_id,quantity,morning_quantity,evening_quantity,active_days,status,start_date,end_date,next_delivery_date,variant_id,address_id,time_slot_start,products(name_hi,name_en)',
         )
         .eq('customer_id', userId)
         .neq('status', 'cancelled')
@@ -120,29 +128,22 @@ class RoutineRepository {
     required List<int> activeDays,
     required String window,
     required DateTime startDate,
+    DateTime? endDate,
   }) async {
-    final userId = _client.auth.currentUser!.id;
-    final slot = (await slots()).firstWhere(
-      (row) => row['slot_type'] == window,
+    await _client.rpc(
+      'save_customer_routine',
+      params: {
+        'p_routine_id': null,
+        'p_product_id': productId,
+        'p_variant_id': variantId,
+        'p_address_id': addressId,
+        'p_quantity': quantity,
+        'p_active_days': activeDays,
+        'p_delivery_window': window,
+        'p_start_date': _date(startDate),
+        'p_end_date': endDate == null ? null : _date(endDate),
+      },
     );
-    await _client.from('routines').insert({
-      'customer_id': userId,
-      'product_id': productId,
-      'variant_id': variantId,
-      'address_id': addressId,
-      'quantity': quantity,
-      'morning_quantity': window == 'morning' ? quantity : 0,
-      'evening_quantity': window == 'evening' ? quantity : 0,
-      'active_days': activeDays,
-      'frequency': activeDays.length == 7 ? 'daily' : 'selected_days',
-      'status': 'active',
-      'payment_plan': 'per_delivery',
-      'unit': null,
-      'time_slot_start': slot['start_time'],
-      'time_slot_end': slot['end_time'],
-      'start_date': _date(startDate),
-      'next_delivery_date': _date(startDate),
-    });
   }
 
   Future<void> setStatus(String id, String status) => _client
@@ -162,6 +163,33 @@ class RoutineRepository {
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       })
       .eq('id', id);
+
+  Future<void> updateSchedule({
+    required CustomerRoutine routine,
+    required String productId,
+    required String variantId,
+    required String addressId,
+    required num quantity,
+    required List<int> activeDays,
+    required String window,
+    required DateTime startDate,
+    DateTime? endDate,
+  }) async {
+    await _client.rpc(
+      'save_customer_routine',
+      params: {
+        'p_routine_id': routine.id,
+        'p_product_id': productId,
+        'p_variant_id': variantId,
+        'p_address_id': addressId,
+        'p_quantity': quantity,
+        'p_active_days': activeDays,
+        'p_delivery_window': window,
+        'p_start_date': _date(startDate),
+        'p_end_date': endDate == null ? null : _date(endDate),
+      },
+    );
+  }
 
   Future<void> skipNext(CustomerRoutine routine) async {
     var candidate = DateTime.now().add(const Duration(days: 1));
