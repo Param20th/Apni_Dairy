@@ -193,6 +193,20 @@ Deno.serve(async (request: Request) => {
         .maybeSingle();
       if (lookupError) throw lookupError;
       if (existing) {
+        const { data: enrolled, error: enrollmentError } = await service.rpc(
+          "customer_pin_is_enrolled",
+          { p_user_id: existing.id },
+        );
+        if (enrollmentError) throw enrollmentError;
+        if (enrolled !== true) {
+          return json(
+            {
+              error: "This mobile number belongs to an older account. Link that account to a PIN first.",
+              code: "legacy_account",
+            },
+            409,
+          );
+        }
         return json(
           { error: "An account already exists for this mobile number.", code: "duplicate_phone" },
           409,

@@ -28,6 +28,7 @@ class _MobilePinAuthScreenState extends ConsumerState<MobilePinAuthScreen> {
   _AuthMode _mode = _AuthMode.login;
   bool _loading = false;
   bool _obscurePin = true;
+  bool _legacyAccountDetected = false;
   String? _error;
 
   bool get _registering => _mode == _AuthMode.register;
@@ -45,6 +46,7 @@ class _MobilePinAuthScreenState extends ConsumerState<MobilePinAuthScreen> {
     setState(() {
       _mode = mode;
       _error = null;
+      _legacyAccountDetected = false;
       _pinController.clear();
       _confirmPinController.clear();
     });
@@ -55,6 +57,7 @@ class _MobilePinAuthScreenState extends ConsumerState<MobilePinAuthScreen> {
     setState(() {
       _loading = true;
       _error = null;
+      _legacyAccountDetected = false;
     });
     try {
       final repository = ref.read(authRepositoryProvider)!;
@@ -71,7 +74,12 @@ class _MobilePinAuthScreenState extends ConsumerState<MobilePinAuthScreen> {
       }
       if (mounted) context.go('/home');
     } on CustomerAuthException catch (error) {
-      if (mounted) setState(() => _error = _messageFor(error.code));
+      if (mounted) {
+        setState(() {
+          _error = _messageFor(error.code);
+          _legacyAccountDetected = error.code == 'legacy_account';
+        });
+      }
     } on FormatException {
       if (mounted) setState(() => _error = _invalidPhoneMessage);
     } catch (_) {
@@ -95,6 +103,10 @@ class _MobilePinAuthScreenState extends ConsumerState<MobilePinAuthScreen> {
     'duplicate_phone' => context.copy(
       hi: 'इस मोबाइल नंबर से खाता पहले से मौजूद है। लॉग इन करें।',
       en: 'An account already exists for this mobile number. Please sign in.',
+    ),
+    'legacy_account' => context.copy(
+      hi: 'यह मोबाइल नंबर पुराने खाते से जुड़ा है। पहले पुराने खाते को PIN से जोड़ें।',
+      en: 'This mobile number belongs to an older account. Link it to a PIN first.',
     ),
     'invalid_credentials' => context.copy(
       hi: 'मोबाइल नंबर या PIN सही नहीं है।',
@@ -269,6 +281,19 @@ class _MobilePinAuthScreenState extends ConsumerState<MobilePinAuthScreen> {
                   child: Text(
                     _error!,
                     style: const TextStyle(color: AppColors.error),
+                  ),
+                ),
+              ],
+              if (_legacyAccountDetected) ...[
+                const SizedBox(height: AppSpacing.sm),
+                OutlinedButton.icon(
+                  onPressed: _loading ? null : _openLegacyMigration,
+                  icon: const Icon(Icons.link_rounded),
+                  label: Text(
+                    context.copy(
+                      hi: 'पुराने खाते को PIN से जोड़ें',
+                      en: 'Link old account to a PIN',
+                    ),
                   ),
                 ),
               ],
