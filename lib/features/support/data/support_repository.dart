@@ -5,11 +5,13 @@ class BusinessContact {
     required this.name,
     required this.phone,
     required this.whatsapp,
+    required this.email,
   });
 
   final String name;
   final String phone;
   final String whatsapp;
+  final String email;
 
   String get dialNumber => phone.replaceAll(RegExp(r'[^0-9+]'), '');
   String get whatsappNumber {
@@ -26,7 +28,7 @@ class SupportRepository {
   Future<BusinessContact> fetchBusinessContact() async {
     final row = await client
         .from('dairies')
-        .select('name,phone,whatsapp_number')
+        .select('name,phone,whatsapp_number,email')
         .eq('active', true)
         .order('created_at')
         .limit(1)
@@ -43,6 +45,7 @@ class SupportRepository {
       name: '${row['name'] ?? 'Apani Dairy'}',
       phone: phone,
       whatsapp: whatsapp,
+      email: '${row['email'] ?? ''}'.trim(),
     );
   }
 }

@@ -77,6 +77,13 @@ class HelpSupportScreen extends ConsumerWidget {
                             icon: const Icon(Icons.chat_outlined),
                             label: const Text('WhatsApp'),
                           ),
+                          OutlinedButton.icon(
+                            onPressed: value.email.isEmpty
+                                ? null
+                                : () => _email(value.email),
+                            icon: const Icon(Icons.email_outlined),
+                            label: const Text('Email'),
+                          ),
                         ],
                       ),
                       const SizedBox(height: AppSpacing.sm),
@@ -84,6 +91,13 @@ class HelpSupportScreen extends ConsumerWidget {
                         value.phone,
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
+                      if (value.email.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          value.email,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -134,6 +148,9 @@ class HelpSupportScreen extends ConsumerWidget {
 
   Future<void> _call(String phone) =>
       launchUrl(Uri(scheme: 'tel', path: phone));
+
+  Future<void> _email(String email) =>
+      launchUrl(Uri(scheme: 'mailto', path: email));
 
   Future<void> _whatsapp(String phone, String? orderId) {
     final message = orderId == null
