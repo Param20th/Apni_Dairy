@@ -244,8 +244,7 @@ class _OrderTrackingCardState extends ConsumerState<_OrderTrackingCard> {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
       if (result.items.isNotEmpty) context.push('/cart');
-    } catch (error) {
-      debugPrint('Order again failed: $error');
+    } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

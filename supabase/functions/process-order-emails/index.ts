@@ -3,7 +3,19 @@ import { createClient } from "@supabase/supabase-js";
 
 const jsonHeaders = { "Content-Type": "application/json" };
 
+function failureCode(error: unknown): string {
+  const candidate = error instanceof Error ? error.message : "";
+  const allowed = new Set([
+    "customer_email_missing",
+    "provider_rate_limited",
+    "provider_failed",
+    "database_failed",
+  ]);
+  return allowed.has(candidate) ? candidate : "unexpected_failure";
+}
+
 Deno.serve(async (request: Request) => {
+  const requestId = crypto.randomUUID();
   if (request.method !== "POST") {
     return new Response(JSON.stringify({ error: "Method not allowed" }), { status: 405, headers: jsonHeaders });
   }
@@ -11,19 +23,30 @@ Deno.serve(async (request: Request) => {
   const workerSecret = Deno.env.get("ORDER_EMAIL_WORKER_SECRET");
   const resendKey = Deno.env.get("RESEND_API_KEY");
   const emailFrom = Deno.env.get("ORDER_EMAIL_FROM");
-  if (!workerSecret || !resendKey || !emailFrom) {
+  const url = Deno.env.get("SUPABASE_URL");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!workerSecret || !resendKey || !emailFrom || !url || !serviceKey) {
     return new Response(JSON.stringify({ error: "Email worker is not configured" }), { status: 503, headers: jsonHeaders });
   }
   if (request.headers.get("x-worker-secret") !== workerSecret) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: jsonHeaders });
   }
 
-  const url = Deno.env.get("SUPABASE_URL")!;
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const supabase = createClient(url, serviceKey, { auth: { persistSession: false } });
   const { data: events, error: claimError } = await supabase.rpc("claim_order_email_events", { p_limit: 10 });
   if (claimError) {
-    return new Response(JSON.stringify({ error: claimError.message }), { status: 500, headers: jsonHeaders });
+    console.error(JSON.stringify({
+      event: "order_email_claim_failed",
+      request_id: requestId,
+      error_code: claimError.code ?? "unknown",
+    }));
+    return new Response(
+      JSON.stringify({
+        error: "Email processing is temporarily unavailable.",
+        request_id: requestId,
+      }),
+      { status: 500, headers: jsonHeaders },
+    );
   }
 
   let sent = 0;
@@ -35,9 +58,9 @@ Deno.serve(async (request: Request) => {
         .select("*,customers(name,email),addresses(house_number,street,locality,postal_code),order_items(quantity,unit_price,line_total,unit,products(name_hi,name_en))")
         .eq("id", event.order_id)
         .single();
-      if (orderError) throw orderError;
+      if (orderError) throw new Error("database_failed");
       const recipient = order.customers?.email?.trim();
-      if (!recipient) throw new Error("Customer email is missing");
+      if (!recipient) throw new Error("customer_email_missing");
 
       const { data: dairy } = await supabase
         .from("dairies")
@@ -60,14 +83,27 @@ Deno.serve(async (request: Request) => {
         },
         body: JSON.stringify({ from: emailFrom, to: [recipient], subject, html }),
       });
-      if (!response.ok) throw new Error(`Email provider ${response.status}: ${await response.text()}`);
-      await supabase.rpc("complete_order_email_event", { p_event_id: event.id, p_sent: true, p_error: null });
+      if (!response.ok) {
+        throw new Error(response.status === 429 ? "provider_rate_limited" : "provider_failed");
+      }
+      const { error: completeError } = await supabase.rpc("complete_order_email_event", {
+        p_event_id: event.id,
+        p_sent: true,
+        p_error: null,
+      });
+      if (completeError) throw new Error("database_failed");
       sent++;
     } catch (error) {
+      const code = failureCode(error);
+      console.error(JSON.stringify({
+        event: "order_email_event_failed",
+        request_id: requestId,
+        failure_code: code,
+      }));
       await supabase.rpc("complete_order_email_event", {
         p_event_id: event.id,
         p_sent: false,
-        p_error: error instanceof Error ? error.message : String(error),
+        p_error: code,
       });
       failed++;
     }

@@ -137,14 +137,12 @@ class AdminRepository {
         throw const AdminLoginException('Admin session could not be verified.');
       }
     } on FunctionException catch (error) {
-      final details = error.details;
-      final serverMessage = details is Map ? details['error'] : null;
       throw AdminLoginException(
-        serverMessage is String && serverMessage.isNotEmpty
-            ? serverMessage
-            : error.status == 429
+        error.status == 429
             ? 'Too many attempts. Try again later.'
-            : 'Password could not be verified.',
+            : error.status == 401
+            ? 'Invalid password.'
+            : 'Admin access is temporarily unavailable.',
       );
     }
   }

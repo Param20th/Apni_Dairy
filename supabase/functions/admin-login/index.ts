@@ -127,6 +127,7 @@ Deno.serve(async (request: Request) => {
     return json({ error: "Method not allowed." }, 405);
   }
 
+  const requestId = crypto.randomUUID();
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
   const anonKey = environmentKey(
     "SUPABASE_ANON_KEY",
@@ -161,12 +162,29 @@ Deno.serve(async (request: Request) => {
   const userAgent = request.headers.get("user-agent") ?? "unknown";
   const fingerprint = await sha256(`${clientAddress}|${userAgent}`);
 
-  const attempts = await dataApiRequest(
-    supabaseUrl,
-    serviceRoleKey,
-    "admin_login_attempts?select=failed_attempts,blocked_until&fingerprint_hash=eq." +
-      fingerprint,
-  );
+  let attempts: any;
+  try {
+    attempts = await dataApiRequest(
+      supabaseUrl,
+      serviceRoleKey,
+      "admin_login_attempts?select=failed_attempts,blocked_until&fingerprint_hash=eq." +
+        fingerprint,
+    );
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "admin_gate_rate_limit_check_failed",
+      request_id: requestId,
+      error_class: error instanceof Error ? error.name : "unknown",
+    }));
+    return json(
+      {
+        error: "Admin access is temporarily unavailable.",
+        code: "admin_service_unavailable",
+        request_id: requestId,
+      },
+      503,
+    );
+  }
   const attempt = Array.isArray(attempts) ? attempts[0] : null;
 
   const blockedUntil = attempt?.blocked_until
@@ -297,18 +315,17 @@ Deno.serve(async (request: Request) => {
       valid_until: validUntil,
     });
   } catch (error) {
-    const statusMatch = error instanceof Error
-      ? error.message.match(/\((\d{3})\)/)
-      : null;
-    console.error(
-      "Admin gate session creation failed:",
-      error instanceof Error ? error.message : "unknown error",
-    );
+    console.error(JSON.stringify({
+      event: "admin_gate_session_failed",
+      request_id: requestId,
+      stage,
+      error_class: error instanceof Error ? error.name : "unknown",
+    }));
     return json(
       {
         error: "Admin access is temporarily unavailable.",
-        code: `admin_${stage}_failed`,
-        upstream_status: statusMatch ? Number(statusMatch[1]) : null,
+        code: "admin_service_unavailable",
+        request_id: requestId,
       },
       503,
     );

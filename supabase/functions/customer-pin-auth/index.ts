@@ -102,6 +102,7 @@ Deno.serve(async (request: Request) => {
     return json({ error: "Method not allowed.", code: "method_not_allowed" }, 405);
   }
 
+  const requestId = crypto.randomUUID();
   const supabaseUrl = Deno.env.get("SUPABASE_URL")?.trim() ?? "";
   const anonKey = environmentKey("SUPABASE_ANON_KEY", "SUPABASE_PUBLISHABLE_KEYS");
   const serviceKey = environmentKey(
@@ -130,6 +131,25 @@ Deno.serve(async (request: Request) => {
     auth: { autoRefreshToken: false, persistSession: false },
   });
   let stage = action || "request";
+
+  async function deleteCreatedUser(userId: string): Promise<void> {
+    try {
+      const { error } = await service.auth.admin.deleteUser(userId);
+      if (error) {
+        console.error(JSON.stringify({
+          event: "customer_auth_cleanup_failed",
+          request_id: requestId,
+          error_class: error.name ?? "unknown",
+        }));
+      }
+    } catch (error) {
+      console.error(JSON.stringify({
+        event: "customer_auth_cleanup_failed",
+        request_id: requestId,
+        error_class: error instanceof Error ? error.name : "unknown",
+      }));
+    }
+  }
 
   async function issuePhoneSession(userId: string, phone: string) {
     const { data: userData, error: userError } = await service.auth.admin
@@ -240,7 +260,7 @@ Deno.serve(async (request: Request) => {
         .update({ phone, email: null })
         .eq("id", created.user.id);
       if (profileError) {
-        await service.auth.admin.deleteUser(created.user.id).catch(() => undefined);
+        await deleteCreatedUser(created.user.id);
         throw profileError;
       }
 
@@ -252,7 +272,7 @@ Deno.serve(async (request: Request) => {
         { p_user_id: created.user.id, p_phone_hash: phoneHash, p_pin_proof: proof },
       );
       if (registerError || registered !== true) {
-        await service.auth.admin.deleteUser(created.user.id).catch(() => undefined);
+        await deleteCreatedUser(created.user.id);
         throw registerError ?? new Error("PIN registration failed");
       }
 
@@ -412,14 +432,17 @@ Deno.serve(async (request: Request) => {
 
     return json({ error: "Invalid request.", code: "invalid_action" }, 400);
   } catch (error) {
-    console.error(
-      "Customer PIN auth request failed:",
-      error instanceof Error ? error.message : "unknown error",
-    );
+    console.error(JSON.stringify({
+      event: "customer_pin_auth_failed",
+      request_id: requestId,
+      stage,
+      error_class: error instanceof Error ? error.name : "unknown",
+    }));
     return json(
       {
         error: "Authentication is temporarily unavailable.",
-        code: `${stage}_failed`,
+        code: "service_unavailable",
+        request_id: requestId,
       },
       503,
     );

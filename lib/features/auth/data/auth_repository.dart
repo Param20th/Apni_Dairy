@@ -61,15 +61,11 @@ class AuthRepository {
         : normalized;
   }
 
-  Future<void> registerWithPin({
-    required String phone,
-    required String pin,
-  }) => _authenticate(action: 'register', phone: phone, pin: pin);
+  Future<void> registerWithPin({required String phone, required String pin}) =>
+      _authenticate(action: 'register', phone: phone, pin: pin);
 
-  Future<void> signInWithPin({
-    required String phone,
-    required String pin,
-  }) => _authenticate(action: 'login', phone: phone, pin: pin);
+  Future<void> signInWithPin({required String phone, required String pin}) =>
+      _authenticate(action: 'login', phone: phone, pin: pin);
 
   Future<void> migrateLegacyAccount({
     required String phone,
@@ -120,10 +116,7 @@ class AuthRepository {
         'Customer profile is unavailable.',
       );
     }
-    return CustomerProfileIdentity(
-      name: row['name'] as String?,
-      phone: phone,
-    );
+    return CustomerProfileIdentity(name: row['name'] as String?, phone: phone);
   }
 
   Future<void> _authenticate({
@@ -181,12 +174,21 @@ class AuthRepository {
           : error.status == 429
           ? 'temporarily_locked'
           : 'service_unavailable';
-      final message = details is Map && details['error'] is String
-          ? details['error'] as String
-          : 'Authentication is temporarily unavailable.';
-      throw CustomerAuthException(code, message);
+      throw CustomerAuthException(code, _safeAuthMessage(code));
     }
   }
+
+  static String _safeAuthMessage(String code) => switch (code) {
+    'invalid_input' => 'Please check your information and try again.',
+    'invalid_credentials' => 'The mobile number or PIN is incorrect.',
+    'duplicate_phone' => 'An account already exists for this mobile number.',
+    'legacy_account' =>
+      'This mobile number belongs to an older account. Link it to a PIN first.',
+    'temporarily_locked' => 'Too many attempts. Try again later.',
+    'session_expired' => 'Your session could not be verified. Sign in again.',
+    'invalid_pin' => 'Please check the PIN and try again.',
+    _ => 'Authentication is temporarily unavailable.',
+  };
 
   Future<void> signOut() async {
     await _client.auth.signOut();

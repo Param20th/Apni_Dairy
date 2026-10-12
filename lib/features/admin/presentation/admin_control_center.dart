@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'dart:async';
 
+import 'package:apni_dairy/core/errors/safe_error_message.dart';
 import 'package:apni_dairy/core/theme/app_colors.dart';
 import 'package:apni_dairy/core/theme/app_tokens.dart';
 import 'package:apni_dairy/core/widgets/apni_brand_logo.dart';
@@ -810,7 +811,10 @@ class _Products extends StatelessWidget {
                                 if (context.mounted) {
                                   _error(
                                     context,
-                                    'Availability could not be updated: $error',
+                                    SafeErrorMessage.admin(
+                                      error,
+                                      fallback: 'Availability could not be updated. No successful update has been confirmed.',
+                                    ),
                                   );
                                 }
                               }
@@ -1057,7 +1061,13 @@ class _Inventory extends StatelessWidget {
                           }
                         } catch (e) {
                           if (context.mounted) {
-                            _error(context, 'Stock could not be adjusted: $e');
+                            _error(
+                              context,
+                              SafeErrorMessage.admin(
+                                e,
+                                fallback: 'Stock could not be adjusted. No successful update has been confirmed.',
+                              ),
+                            );
                           }
                         }
                       }
@@ -2286,7 +2296,10 @@ Future<void> _editProduct(
                         if (context.mounted) {
                           _error(
                             context,
-                            'Image could not be selected: $error',
+                            SafeErrorMessage.admin(
+                              error,
+                              fallback: 'Image could not be selected. Please try again.',
+                            ),
                           );
                         }
                       }
@@ -2451,7 +2464,10 @@ Future<void> _editProduct(
           if (context.mounted) {
             _error(
               context,
-              'Product saved, but its image could not be uploaded: $error',
+              SafeErrorMessage.admin(
+                error,
+                fallback: 'Product saved, but its image could not be uploaded. Please try the image again.',
+              ),
             );
           }
         }
@@ -2460,7 +2476,13 @@ Future<void> _editProduct(
       if (context.mounted && imageSaved) _success(context, 'Product saved');
     } catch (error) {
       if (context.mounted) {
-        _error(context, 'Product could not be saved: $error');
+        _error(
+          context,
+          SafeErrorMessage.admin(
+            error,
+            fallback: 'Product could not be saved. No successful update has been confirmed.',
+          ),
+        );
       }
     }
   }
@@ -3223,7 +3245,15 @@ Future<String?> pickAndUploadImage(
     final extension = name.contains('.') ? name.split('.').last : '';
     return await repo.uploadImage(bucket, bytes, extension);
   } catch (e) {
-    if (context.mounted) _error(context, 'Upload failed: $e');
+    if (context.mounted) {
+      _error(
+        context,
+        SafeErrorMessage.admin(
+          e,
+          fallback: 'Upload failed. Please try again shortly.',
+        ),
+      );
+    }
     return null;
   }
 }
