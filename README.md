@@ -64,8 +64,16 @@ Always deploy the generated `build/web` directory, not the repository root and
 not the source `web` directory:
 
 ```powershell
-flutter build web --release --no-wasm-dry-run
+powershell -File tool/build_web.ps1
 ```
+
+The release script validates that `.env` contains only the Supabase URL and a
+client-safe publishable/anon key, passes them as Dart build-time defines, and
+checks that the generated JavaScript contains both values. Never build a hosted
+release with the plain `flutter build web` command: the copied `.env` asset is
+excluded from GitHub, and Vercel serves the checked-in `build/web` output without
+recompiling Dart. Vercel dashboard environment variables cannot modify an already
+compiled Flutter bundle. Rebuild with this script before committing a release.
 
 The repository includes SPA fallbacks for Vercel, Netlify/Cloudflare Pages,
 Firebase Hosting, and hosts that use `404.html`. Static files are served first;
